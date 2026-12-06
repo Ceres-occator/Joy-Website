@@ -2,15 +2,15 @@ export default function TermsPage() {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8 space-y-6 text-sm text-slate-700 leading-relaxed animate-fadeIn font-sans">
       <div>
-        <p className="text-xs uppercase tracking-widest text-emerald-600 font-bold">
+        <p className="text-xs text-emerald-600 font-medium">
           House Rules
         </p>
-        <h1 className="text-3xl font-black text-slate-900 mt-1">Booking Rules &amp; Terms</h1>
+        <h1 className="text-3xl font-semibold text-slate-900 mt-1">Booking Rules &amp; Terms</h1>
       </div>
 
       <section className="neu-card p-6 sm:p-8 space-y-6">
         <div className="space-y-2">
-          <h2 className="font-bold text-slate-900 text-base">
+          <h2 className="font-semibold text-slate-900 text-base">
             1. Deposits, Rescheduling &amp; Cancellations
           </h2>
           <p className="text-slate-600">
@@ -21,7 +21,7 @@ export default function TermsPage() {
         </div>
 
         <div className="space-y-2 border-t border-slate-300/60 pt-5">
-          <h2 className="font-bold text-slate-900 text-base">
+          <h2 className="font-semibold text-slate-900 text-base">
             2. Guest Limits &amp; Extra Guest Fees
           </h2>
           <p className="text-slate-600">
@@ -49,7 +49,7 @@ export default function TermsPage() {
         </div>
 
         <div className="space-y-2 border-t border-slate-300/60 pt-5">
-          <h2 className="font-bold text-slate-900 text-base">
+          <h2 className="font-semibold text-slate-900 text-base">
             3. Security Deposit &amp; Cleaning Fee
           </h2>
           <p className="text-slate-600">
@@ -61,7 +61,7 @@ export default function TermsPage() {
         </div>
 
         <div className="space-y-2 border-t border-slate-300/60 pt-5">
-          <h2 className="font-bold text-slate-900 text-base">
+          <h2 className="font-semibold text-slate-900 text-base">
             4. Check-In Times &amp; Care of Property
           </h2>
           <p className="text-slate-600">

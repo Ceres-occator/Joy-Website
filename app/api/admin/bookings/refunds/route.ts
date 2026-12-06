@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser } from '@/utils/supabase/server';
 import { dispatchBookingNotifications } from '@/utils/notifications';
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     const body = await req.json();
     const {
       bookingId,

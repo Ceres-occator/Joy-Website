@@ -87,7 +87,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     active
                       ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400'
                       : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100'
-                  }`}
+}`}
                 >
                   <Icon className="mr-3 w-4 h-4 shrink-0" />
                   <span>{link.label}</span>
@@ -129,7 +129,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   active
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : 'text-gray-600 dark:text-gray-300'
-                }`}
+}`}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} />
                 <span className="text-xs font-medium">{link.label.split(' ')[0]}</span>

@@ -37,7 +37,7 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 1152px"
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
+              className="object-cover"
             />
           </div>
         ) : (
@@ -53,7 +53,7 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                 fill
                 priority
                 sizes="(max-width: 768px) 100vw, 680px"
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
 
@@ -65,7 +65,7 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                   prevSlide();
                 }}
                 aria-label="Previous photo"
-                className="absolute left-3 top-1/2 -translate-y-1/2 bg-slate-900/65 hover:bg-slate-900/85 text-white p-2 rounded-full backdrop-blur-sm transition"
+                className="absolute left-3 top-1/2 -translate-y-1/2 bg-slate-900/65 hover:bg-slate-900/85 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -76,13 +76,13 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                   nextSlide();
                 }}
                 aria-label="Next photo"
-                className="absolute right-3 top-1/2 -translate-y-1/2 bg-slate-900/65 hover:bg-slate-900/85 text-white p-2 rounded-full backdrop-blur-sm transition"
+                className="absolute right-3 top-1/2 -translate-y-1/2 bg-slate-900/65 hover:bg-slate-900/85 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
 
               <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
-                <span className="text-xs font-bold bg-slate-900/70 backdrop-blur-md px-3 py-1.5 rounded-xl">
+                <span className="text-xs font-medium bg-slate-900/70 backdrop-blur-md px-3 py-1.5 rounded-xl">
                   Photo {activeIndex + 1} of {validImages.length}
                 </span>
                 <button
@@ -91,7 +91,7 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                     e.stopPropagation();
                     setLightboxOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold bg-slate-900/70 hover:bg-slate-900/90 backdrop-blur-md px-3 py-1.5 rounded-xl transition"
+                  className="inline-flex items-center gap-2 text-xs font-medium bg-slate-900/70 hover:bg-slate-900/90 backdrop-blur-md px-3 py-1.5 rounded-xl transition-colors"
                 >
                   <Expand className="w-3.5 h-3.5" /> View Full Gallery
                 </button>
@@ -110,24 +110,24 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                       setActiveIndex(idx);
                       if (isLastTile) setLightboxOpen(true);
                     }}
-                    className={`relative h-full w-full rounded-2xl overflow-hidden group border-2 transition-all ${
+                    className={`relative h-full w-full rounded-2xl overflow-hidden group border-2 transition-colors ${
                       activeIndex === idx
                         ? 'border-emerald-500 ring-2 ring-emerald-500/30'
                         : 'border-transparent opacity-90 hover:opacity-100'
-                    }`}
+}`}
                   >
                     <Image
                       src={imgUrl}
                       alt={`${villaName} thumbnail ${idx + 1}`}
                       fill
                       sizes="260px"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="object-cover"
                     />
                     {isLastTile && (
                       <div className="absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center text-white">
                         <Images className="w-6 h-6 mb-1 text-emerald-400" />
-                        <span className="text-sm font-extrabold">+{validImages.length - 4} More</span>
-                        <span className="text-xs uppercase tracking-wider text-slate-300">
+                        <span className="text-sm font-medium">+{validImages.length - 4} More</span>
+                        <span className="text-xs text-slate-300">
                           All Photos
                         </span>
                       </div>
@@ -148,11 +148,11 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                 type="button"
                 onClick={() => setActiveIndex(idx)}
                 aria-label={`Show photo ${idx + 1}`}
-                className={`relative h-14 w-20 rounded-md overflow-hidden shrink-0 transition-all ${
+                className={`relative h-14 w-20 rounded-md overflow-hidden shrink-0 transition-colors ${
                   activeIndex === idx
                     ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-[#0a0e15]'
                     : 'opacity-60 hover:opacity-100'
-                }`}
+}`}
               >
                 <Image
                   src={imgUrl}
@@ -179,7 +179,7 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
           >
             <div className="w-full flex items-center justify-between text-white px-2">
               <div>
-                <h3 className="text-base font-extrabold">{villaName}</h3>
+                <h3 className="text-base font-semibold">{villaName}</h3>
                 <p className="text-xs text-slate-300">
                   Photo {activeIndex + 1} of {validImages.length}
                 </p>
@@ -187,7 +187,7 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
               <button
                 type="button"
                 onClick={() => setLightboxOpen(false)}
-                className="bg-white/15 hover:bg-white/25 text-white p-2 rounded-full transition"
+                className="bg-white/15 hover:bg-white/25 text-white p-2 rounded-full transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -206,14 +206,14 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                   <button
                     type="button"
                     onClick={prevSlide}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/15 hover:bg-white/30 text-white p-3 rounded-full backdrop-blur-md transition"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/15 hover:bg-white/30 text-white p-3 rounded-full backdrop-blur-md transition-colors"
                   >
                     <ChevronLeft className="w-6 h-6" />
                   </button>
                   <button
                     type="button"
                     onClick={nextSlide}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/15 hover:bg-white/30 text-white p-3 rounded-full backdrop-blur-md transition"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/15 hover:bg-white/30 text-white p-3 rounded-full backdrop-blur-md transition-colors"
                   >
                     <ChevronRight className="w-6 h-6" />
                   </button>
@@ -227,9 +227,9 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                   key={idx}
                   type="button"
                   onClick={() => setActiveIndex(idx)}
-                  className={`relative h-14 w-20 rounded-xl overflow-hidden shrink-0 border-2 transition ${
+                  className={`relative h-14 w-20 rounded-xl overflow-hidden shrink-0 border-2 transition-colors ${
                     activeIndex === idx ? 'border-emerald-400 scale-105' : 'border-transparent opacity-50'
-                  }`}
+}`}
                 >
                   <Image src={imgUrl} alt="" fill sizes="80px" className="object-cover" />
                 </button>

@@ -12,8 +12,10 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import { getAttachmentUrl, uploadBookingAttachment } from '@/utils/attachments';
 import { formatCurrency } from '@/utils/formatters';
 import type { PaymentSetting, SystemSettings } from '@/types';
+import BookingRef from '@/components/ui/BookingRef';
 import FloatingInput from '@/components/ui/FloatingInput';
 import { PaymentPageSkeleton, SkeletonBox } from '@/components/ui/Skeleton';
 
@@ -106,7 +108,8 @@ function PaymentPageContent() {
   const email = searchParams.get('email') || '';
   const eventDate = searchParams.get('eventDate') || '';
   const timeSlot = searchParams.get('timeSlot') || 'day';
-  const totalPrice = Number(searchParams.get('price') || 0);
+  // Only a placeholder while the server price loads; the server's price is what gets charged.
+  const urlPriceHint = Number(searchParams.get('price') || 0);
 
   const paxCount = searchParams.get('paxCount') || '1';
   const selectedBasePaxTier = Number(searchParams.get('selectedBasePaxTier') || '0');
@@ -119,7 +122,13 @@ function PaymentPageContent() {
   const [referenceNumber, setReferenceNumber] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [idFile, setIdFile] = useState<File | null>(null);
-  const [paymentMode, setPaymentMode] = useState<'half' | 'full'>('half');
+  const [amountInput, setAmountInput] = useState<string>('');
+  const [serverQuote, setServerQuote] = useState<{
+    totalPrice: number;
+    minDepositPercent: number;
+    requiredDepositAmount: number;
+  } | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [selectedChannel, setSelectedChannel] = useState<string>('gcash');
 
   const [liveGateways, setLiveGateways] = useState<PaymentSetting[]>(DEFAULT_MANUAL_CHANNELS);
@@ -146,10 +155,16 @@ function PaymentPageContent() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [returnedGuestId, setReturnedGuestId] = useState<string>('');
 
-  const minDepositPercent = Number(villaMinDepositPercent || 50);
-  const minDepositAmount = Math.round(totalPrice * (minDepositPercent / 100));
-  const computedAmountPaid = paymentMode === 'full' ? totalPrice : minDepositAmount;
+  const totalPrice = serverQuote?.totalPrice ?? urlPriceHint;
+  const minDepositPercent = serverQuote?.minDepositPercent ?? Number(villaMinDepositPercent || 50);
+  const minDepositAmount =
+    serverQuote?.requiredDepositAmount ?? Math.round(totalPrice * (minDepositPercent / 100));
+  const computedAmountPaid = Math.max(0, Number(amountInput) || 0);
   const computedRemainingBalance = Math.max(0, totalPrice - computedAmountPaid);
+  const isAmountValid =
+    serverQuote !== null &&
+    computedAmountPaid >= minDepositAmount &&
+    computedAmountPaid <= totalPrice;
 
   const isReferenceValid = useMemo(
     () => referenceNumber.trim().length >= 6,
@@ -157,6 +172,7 @@ function PaymentPageContent() {
   );
 
   const canSubmitManual =
+    isAmountValid &&
     accountName.trim().length > 0 &&
     isReferenceValid &&
     receiptFile !== null &&
@@ -177,16 +193,13 @@ function PaymentPageContent() {
           setVillaMinDepositPercent(Number(villaRow.min_deposit_percent));
         }
 
-        const mapped = (gates || []).map((gate) => {
-          let fullUrl: string | null = null;
-          if (gate.qr_file_path) {
-            const { data: res } = supabase.storage
-              .from('booking-attachments')
-              .getPublicUrl(gate.qr_file_path);
-            fullUrl = res?.publicUrl || null;
-          }
-          return { ...gate, qrUrl: fullUrl };
-        });
+        // booking-attachments is private; QR codes open through short-lived signed links
+        const mapped = await Promise.all(
+          (gates || []).map(async (gate) => ({
+            ...gate,
+            qrUrl: gate.qr_file_path ? await getAttachmentUrl(supabase, gate.qr_file_path) : null,
+          }))
+        );
 
         const merged = mergeManualGateways(mapped);
         setLiveGateways(merged);
@@ -207,6 +220,48 @@ function PaymentPageContent() {
     fetchGatewaysAndSettings();
   }, [villaId]);
 
+  // Price and minimum deposit come from the server (same calculation as the final booking).
+  useEffect(() => {
+    let cancelled = false;
+    async function loadQuote() {
+      setQuoteError(null);
+      try {
+        const res = await fetch('/api/booking/quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            villaId,
+            eventDate,
+            timeSlot,
+            paxCount: Number(paxCount) || 1,
+            selectedBasePaxTier: selectedBasePaxTier || undefined,
+            extraGuests,
+            packageOption,
+            includeOvernight,
+            overnightPaxCount,
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.error || 'Could not calculate the price for this booking.');
+        }
+        if (cancelled) return;
+        setServerQuote({
+          totalPrice: Number(data.totalPrice),
+          minDepositPercent: Number(data.minDepositPercent),
+          requiredDepositAmount: Number(data.requiredDepositAmount),
+        });
+        setAmountInput(String(data.requiredDepositAmount));
+      } catch (err: any) {
+        if (!cancelled) setQuoteError(err.message);
+      }
+    }
+    loadQuote();
+    return () => {
+      cancelled = true;
+    };
+  }, [villaId, eventDate, timeSlot, paxCount, selectedBasePaxTier, extraGuests, packageOption, includeOvernight, overnightPaxCount]);
+
   const activeGateway = useMemo(
     () => liveGateways.find((gate) => gate.id === selectedChannel) || liveGateways[0],
     [liveGateways, selectedChannel]
@@ -219,21 +274,9 @@ function PaymentPageContent() {
     setApiError(null);
 
     try {
-      const supabase = createClient();
-
-      const receiptExt = receiptFile.name.split('.').pop();
-      const receiptPath = `receipts/receipt_${villaId}_${Date.now()}.${receiptExt}`;
-      const { error: rxErr } = await supabase.storage
-        .from('booking-attachments')
-        .upload(receiptPath, receiptFile);
-      if (rxErr) throw new Error(`Could not upload receipt: ${rxErr.message}`);
-
-      const idExt = idFile.name.split('.').pop();
-      const idPath = `ids/id_${villaId}_${Date.now()}.${idExt}`;
-      const { error: idErr } = await supabase.storage
-        .from('booking-attachments')
-        .upload(idPath, idFile);
-      if (idErr) throw new Error(`Could not upload ID photo: ${idErr.message}`);
+      // Uploaded through the server into the private bucket under random names
+      const receiptPath = await uploadBookingAttachment(receiptFile, 'receipt');
+      const idPath = await uploadBookingAttachment(idFile, 'id');
 
       const response = await fetch('/api/booking/confirm', {
         method: 'POST',
@@ -249,16 +292,14 @@ function PaymentPageContent() {
           selectedBasePaxTier,
           extraGuests,
           packageOption,
-          totalPrice,
-          paymentMode,
+          // The server recalculates the price; it only needs how much the customer is paying now
+          amountToPay: computedAmountPaid,
           paymentGateway: 'manual',
           paymentChannel: activeGateway?.provider_name?.toLowerCase().includes('gcash')
             ? 'gcash'
             : activeGateway?.provider_name?.toLowerCase().includes('visa')
             ? 'visa'
             : selectedChannel,
-          amountPaid: computedAmountPaid,
-          remainingBalance: computedRemainingBalance,
           referenceNumber,
           accountName,
           receiptFilePath: receiptPath,
@@ -293,8 +334,8 @@ function PaymentPageContent() {
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-2xl font-black text-gray-900 dark:text-gray-100">
-              Booking Submitted!
+            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
+              Booking received
             </h2>
             <p className="text-xs text-gray-600 dark:text-gray-300">
               We have sent your complete booking receipt via SMS
@@ -304,15 +345,15 @@ function PaymentPageContent() {
 
           <div className="neu-inset p-5 text-left flex items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-xs text-gray-600 dark:text-gray-300 uppercase font-bold tracking-wider block">
-                Your Booking Reference Code (Save This!)
+              <span className="text-xs text-gray-600 dark:text-gray-300 font-medium block">
+                Your booking reference. Keep it to look up this booking
               </span>
-              <p className="font-mono text-xl font-black text-emerald-600 dark:text-emerald-400 tracking-wider select-all">
-                {returnedGuestId || 'GENERATING...'}
-              </p>
+              <div className="select-all pt-1">
+                <BookingRef code={returnedGuestId} size="lg" />
+              </div>
               <p className="text-xs text-gray-600 dark:text-gray-300 leading-normal">
                 Use this code anytime on the <strong>My Bookings</strong> page to check your
-                status, submit a follow-up payment via GCash or Visa, or request changes.
+                status, send a follow-up payment or request changes.
               </p>
             </div>
             <div className="h-11 w-11 shrink-0 neu-card-sm flex items-center justify-center text-emerald-600 dark:text-emerald-400">
@@ -323,36 +364,36 @@ function PaymentPageContent() {
           <div className="neu-inset p-6 text-left space-y-2.5 text-xs sm:text-sm font-medium">
             <div className="flex justify-between">
               <span className="text-gray-600 dark:text-gray-300">Guest Name:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-bold">{fullName}</span>
+              <span className="text-gray-900 dark:text-gray-100 font-medium">{fullName}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-600 dark:text-gray-300">Contact:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-bold">
+              <span className="text-gray-900 dark:text-gray-100 font-medium">
                 {phone}
                 {email ? ` • ${email}` : ''}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-600 dark:text-gray-300">Venue:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-bold">{villaTitle}</span>
+              <span className="text-gray-900 dark:text-gray-100 font-medium">{villaTitle}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-600 dark:text-gray-300">Date &amp; Slot:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-bold">
+              <span className="text-gray-900 dark:text-gray-100 font-medium">
                 {eventDate} ({timeSlot})
               </span>
             </div>
             <div className="flex justify-between border-t border-gray-200 dark:border-gray-800 pt-3">
               <span className="text-gray-600 dark:text-gray-300">Total Cost:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-mono font-bold">
+              <span className="text-gray-900 dark:text-gray-100 font-mono font-medium tabular-nums">
                 {formatCurrency(totalPrice)}
               </span>
             </div>
-            <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-bold">
+            <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
               <span>Amount Submitted:</span>
               <span className="font-mono">{formatCurrency(computedAmountPaid)}</span>
             </div>
-            <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-800 text-amber-600 dark:text-amber-400 font-bold">
+            <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-800 text-amber-600 dark:text-amber-400 font-medium">
               <span>Remaining Balance:</span>
               <span className="font-mono">{formatCurrency(computedRemainingBalance)}</span>
             </div>
@@ -384,10 +425,10 @@ function PaymentPageContent() {
       <div className="neu-card p-6 md:p-10 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-4">
           <div>
-            <p className="text-xs uppercase tracking-widest text-emerald-600 dark:text-emerald-400 font-bold">
+            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
               Step 3 • Manual Payment &amp; Receipt Upload
             </p>
-            <h2 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-gray-100">
+            <h2 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-gray-100">
               Complete Your Reservation
             </h2>
             <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
@@ -396,10 +437,10 @@ function PaymentPageContent() {
           </div>
 
           <div className="neu-inset px-5 py-3 text-right">
-            <span className="text-xs font-bold uppercase text-gray-600 dark:text-gray-300 block">
+            <span className="text-xs font-medium text-gray-600 dark:text-gray-300 block">
               Amount Due Now
             </span>
-            <span className="text-emerald-600 dark:text-emerald-400 text-2xl font-black font-mono">
+            <span className="text-emerald-600 dark:text-emerald-400 text-2xl font-medium tabular-nums font-mono">
               {formatCurrency(computedAmountPaid)}
             </span>
           </div>
@@ -408,37 +449,63 @@ function PaymentPageContent() {
         {/* Payment Plan & Channel Selector */}
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-gray-900 dark:text-gray-100">
+            <label className="block text-xs font-medium text-gray-900 dark:text-gray-100">
               1. Choose Payment Amount
             </label>
-            <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset">
-              <button
-                type="button"
-                onClick={() => setPaymentMode('half')}
-                className={`py-2.5 px-2 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                  paymentMode === 'half'
-                    ? 'neu-btn-primary'
-                    : 'text-gray-600 dark:text-gray-300'
-                }`}
-              >
-                {minDepositPercent}% Deposit ({formatCurrency(minDepositAmount)})
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentMode('full')}
-                className={`py-2.5 px-2 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                  paymentMode === 'full'
-                    ? 'neu-btn-primary'
-                    : 'text-gray-600 dark:text-gray-300'
-                }`}
-              >
-                100% Full ({formatCurrency(totalPrice)})
-              </button>
-            </div>
+            {quoteError ? (
+              <p className="text-xs font-semibold text-red-600 dark:text-red-400 neu-inset p-3">
+                {quoteError}
+              </p>
+            ) : !serverQuote ? (
+              <SkeletonBox className="h-24 w-full" />
+            ) : (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset">
+                  <button
+                    type="button"
+                    onClick={() => setAmountInput(String(minDepositAmount))}
+                    className={`py-2.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                      computedAmountPaid === minDepositAmount
+                        ? 'neu-btn-primary'
+                        : 'text-gray-600 dark:text-gray-300'
+}`}
+                  >
+                    Minimum {minDepositPercent}% ({formatCurrency(minDepositAmount)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAmountInput(String(totalPrice))}
+                    className={`py-2.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                      computedAmountPaid === totalPrice
+                        ? 'neu-btn-primary'
+                        : 'text-gray-600 dark:text-gray-300'
+}`}
+                  >
+                    Full amount ({formatCurrency(totalPrice)})
+                  </button>
+                </div>
+                <FloatingInput
+                  label="Or enter another amount (PHP)"
+                  inputMode="decimal"
+                  numericOnly
+                  allowDecimal
+                  value={amountInput}
+                  onChange={setAmountInput}
+                />
+                <p
+                  className={`text-xs ${
+                    isAmountValid ? 'text-gray-600 dark:text-gray-300' : 'text-red-600 dark:text-red-400 font-semibold'
+}`}
+                >
+                  Pay anything from {formatCurrency(minDepositAmount)} to {formatCurrency(totalPrice)}.
+                  You can pay the rest later from My Bookings.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-gray-900 dark:text-gray-100">
+            <label className="block text-xs font-medium text-gray-900 dark:text-gray-100">
               2. Choose Payment Method (GCash or Visa)
             </label>
             <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset">
@@ -449,11 +516,11 @@ function PaymentPageContent() {
                     key={g.id}
                     type="button"
                     onClick={() => setSelectedChannel(g.id)}
-                    className={`py-2.5 px-3 text-xs font-bold rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    className={`py-2.5 px-3 text-xs font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-2 ${
                       selectedChannel === g.id
                         ? 'neu-btn-primary'
                         : 'text-gray-600 dark:text-gray-300'
-                    }`}
+}`}
                   >
                     {isGcash ? (
                       <Smartphone className="w-3.5 h-3.5" />
@@ -503,70 +570,81 @@ function PaymentPageContent() {
           {/* Left: Payment Account Details */}
           <div className="space-y-4">
             <div>
-              <h4 className="text-sm font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-emerald-600" />
-                {activeGateway?.provider_name || 'Manual Transfer'} Account Details
+              <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-gray-500" strokeWidth={1.5} />
+                Pay with {activeGateway?.provider_name || 'a manual transfer'}
               </h4>
               <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
                 Send {formatCurrency(computedAmountPaid)} via{' '}
-                <strong>{activeGateway?.provider_name || 'GCash or Visa'}</strong>, then upload your
-                payment receipt on the right:
+                {activeGateway?.provider_name || 'GCash or bank transfer'}, then upload the receipt
               </p>
             </div>
 
             {fetchingGateways ? (
-              <div className="neu-inset p-6 space-y-4">
+              <div className="payment-slip p-6 space-y-4">
                 <SkeletonBox className="h-48 w-48 mx-auto" />
                 <SkeletonBox className="h-5 w-40 mx-auto" />
                 <SkeletonBox className="h-8 w-48 mx-auto" />
               </div>
             ) : !activeGateway ? (
-              <p className="text-xs text-gray-600 dark:text-gray-300 italic py-6">
+              <p className="text-xs text-gray-600 dark:text-gray-300 py-6">
                 Payment account details are not yet configured.
               </p>
             ) : (
-              <div className="neu-inset p-5 sm:p-6 flex flex-col items-center gap-4 text-center">
-                <div className="w-full flex justify-between items-center">
-                  <span className="font-bold uppercase text-xs px-3 py-1 neu-card-sm text-emerald-600 dark:text-emerald-400">
+              <div className="payment-slip">
+                <div className="flex items-end justify-between gap-4 p-5 sm:p-6">
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-600 dark:text-gray-300">Amount to send</p>
+                    <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-gray-900 dark:text-gray-100">
+                      {formatCurrency(computedAmountPaid)}
+                    </p>
+                  </div>
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-200 pb-1">
                     {activeGateway.provider_name}
-                  </span>
-                  <span className="text-xs text-gray-600 dark:text-gray-300 font-mono">
-                    Due: {formatCurrency(computedAmountPaid)}
-                  </span>
+                  </p>
                 </div>
 
-                {activeGateway.qrUrl && (
-                  <div className="w-full max-w-[220px] aspect-square bg-white rounded-lg p-3 overflow-hidden shadow-sm border border-gray-200">
+                <div className="payment-slip__tear" aria-hidden="true" />
+
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 p-5 sm:p-6">
+                  {activeGateway.qrUrl && (
                     <a
                       href={activeGateway.qrUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="block w-full h-full"
+                      className="block w-44 shrink-0 aspect-square bg-white rounded-md p-2 border border-gray-200"
                     >
                       <img
                         src={activeGateway.qrUrl}
-                        alt="Scan to pay"
+                        alt={`${activeGateway.provider_name} QR code`}
                         className="h-full w-full object-contain cursor-zoom-in"
                       />
                     </a>
-                  </div>
-                )}
+                  )}
 
-                <div className="w-full space-y-1.5 text-xs pt-1">
-                  <p className="text-gray-600 dark:text-gray-300 text-xs font-semibold">
-                    Account Name
-                  </p>
-                  <p className="font-black text-gray-900 dark:text-gray-100 uppercase text-sm">
-                    {activeGateway.account_name}
-                  </p>
-                  <p className="text-gray-600 dark:text-gray-300 text-xs font-semibold pt-1">
-                    {activeGateway.provider_name?.toLowerCase().includes('gcash')
-                      ? 'GCash Mobile Number (Tap to copy)'
-                      : 'Visa / Bank Account Number (Tap to copy)'}
-                  </p>
-                  <p className="font-mono font-black text-sm text-gray-900 dark:text-gray-100 neu-card-sm px-4 py-2 mt-1 mx-auto w-fit select-all tracking-wider">
-                    {activeGateway.account_number}
-                  </p>
+                  <dl className="w-full space-y-4 text-sm">
+                    <div className="space-y-1">
+                      <dt className="text-xs text-gray-600 dark:text-gray-300">Account name</dt>
+                      <dd className="font-medium text-gray-900 dark:text-gray-100">
+                        {activeGateway.account_name}
+                      </dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-xs text-gray-600 dark:text-gray-300">
+                        {activeGateway.provider_name?.toLowerCase().includes('gcash')
+                          ? 'GCash number'
+                          : 'Account number'}
+                      </dt>
+                      <dd className="font-mono font-medium tabular-nums text-gray-900 dark:text-gray-100 select-all">
+                        {activeGateway.account_number}
+                      </dd>
+                    </div>
+                    {activeGateway.qrUrl && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+                        Scan the code in your banking app or send to the number above
+                      </p>
+                    )}
+                  </dl>
                 </div>
               </div>
             )}
@@ -577,7 +655,7 @@ function PaymentPageContent() {
             onSubmit={handleManualVerificationSubmit}
             className="neu-inset p-5 sm:p-6 space-y-4"
           >
-            <h4 className="text-sm font-extrabold text-gray-900 dark:text-gray-100">
+            <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
               Submit {activeGateway?.provider_name || 'Manual'} Payment Proof
             </h4>
 
@@ -602,7 +680,7 @@ function PaymentPageContent() {
 
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-gray-900 dark:text-gray-100">
+                <label className="mb-2 block text-xs font-medium text-gray-900 dark:text-gray-100">
                   Payment Receipt *
                 </label>
                 <input
@@ -615,15 +693,15 @@ function PaymentPageContent() {
                 <button
                   type="button"
                   onClick={() => receiptInputRef.current?.click()}
-                  className={`w-full p-3 text-center text-xs font-bold rounded-md transition cursor-pointer ${
+                  className={`w-full p-3 text-center text-xs font-medium rounded-md transition cursor-pointer ${
                     receiptFile ? 'neu-btn-primary' : 'neu-btn text-gray-600 dark:text-gray-300'
-                  }`}
+}`}
                 >
                   {receiptFile ? 'Receipt Attached' : 'Upload Receipt'}
                 </button>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-gray-900 dark:text-gray-100">
+                <label className="mb-2 block text-xs font-medium text-gray-900 dark:text-gray-100">
                   Valid ID Photo *
                 </label>
                 <input
@@ -636,9 +714,9 @@ function PaymentPageContent() {
                 <button
                   type="button"
                   onClick={() => idInputRef.current?.click()}
-                  className={`w-full p-3 text-center text-xs font-bold rounded-md transition cursor-pointer ${
+                  className={`w-full p-3 text-center text-xs font-medium rounded-md transition cursor-pointer ${
                     idFile ? 'neu-btn-primary' : 'neu-btn text-gray-600 dark:text-gray-300'
-                  }`}
+}`}
                 >
                   {idFile ? 'ID Attached' : 'Upload Valid ID'}
                 </button>
@@ -646,7 +724,7 @@ function PaymentPageContent() {
             </div>
 
             {apiError && (
-              <div className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 p-3.5 rounded-md">
+              <div className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 p-4 rounded-md">
                 {apiError}
               </div>
             )}

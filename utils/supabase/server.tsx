@@ -31,30 +31,52 @@ export async function createClient() {
 }
 
 /**
- * Server-only Supabase client for trusted backend operations (e.g., PayMongo webhooks,
- * server-side price calculations, and booking confirmation).
- * Uses `SUPABASE_SERVICE_ROLE_KEY` when configured in `.env`, falling back to the cookie-aware server client.
+ * Server-only Supabase client for trusted backend work: creating bookings, pricing,
+ * guest lookups, uploads and availability.
+ *
+ * Uses `SUPABASE_SERVICE_ROLE_KEY` (Supabase secret key, never sent to the browser) when it
+ * is set in `.env`. Without it, falls back to the cookie-aware anon client, which only works
+ * while the database still grants the public role access to those tables and functions.
  */
+let warnedMissingServiceKey = false;
+
 export async function createServiceClient() {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (serviceRoleKey && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return createSupabaseJsClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL,
-      serviceRoleKey,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-      }
+    return createSupabaseJsClient(process.env.NEXT_PUBLIC_SUPABASE_URL, serviceRoleKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+  }
+
+  if (!warnedMissingServiceKey) {
+    warnedMissingServiceKey = true;
+    console.warn(
+      '[supabase] SUPABASE_SERVICE_ROLE_KEY is not set; server routes are using the public anon key. ' +
+        'Add the secret key to .env so the server can do privileged work on its own.'
     );
   }
   return createClient();
 }
 
 /**
- * Verifies that the current request has a valid authenticated admin session via `supabase.auth.getUser()`.
- * Never trusts `getSession()` on the server.
+ * True when the signed-in user of `supabase` is on the admin allowlist (`public.admin_users`).
+ * A signed-in account that is not on the list is not an admin.
+ */
+export async function isAdminSession(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data, error } = await supabase.rpc('is_admin');
+  if (error) {
+    console.error('Admin check failed:', error.message);
+    return false;
+  }
+  return data === true;
+}
+
+/**
+ * Use at the top of every /api/admin/* handler. Requires a signed-in user who is on the
+ * admin allowlist. Never trusts `getSession()` on the server.
  */
 export async function requireAdminUser() {
   const supabase = await createClient();
@@ -70,6 +92,17 @@ export async function requireAdminUser() {
       unauthorizedResponse: NextResponse.json(
         { error: 'Unauthorized: Admin authentication required.' },
         { status: 401 }
+      ),
+    };
+  }
+
+  if (!(await isAdminSession(supabase))) {
+    return {
+      supabase,
+      user: null,
+      unauthorizedResponse: NextResponse.json(
+        { error: 'Forbidden: this account is not an admin.' },
+        { status: 403 }
       ),
     };
   }

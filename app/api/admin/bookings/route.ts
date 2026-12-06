@@ -1,4 +1,4 @@
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser } from '@/utils/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(req: NextRequest) {
@@ -6,7 +6,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const statusFilter = searchParams.get('status') || 'pending_verification';
 
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
 
     // Enforce catering deadlines automatically before returning admin bookings
     try {
@@ -69,6 +70,21 @@ export async function GET(req: NextRequest) {
 
     if (error) throw error;
 
+    // Payments customers have submitted but no admin has verified yet. These are not part of
+    // amount_paid until approved, so show them separately for checking against GCash / the bank.
+    const pendingByBooking: Record<string, number> = {};
+    const bookingIds = (bookings || []).map((b) => b.id);
+    if (bookingIds.length > 0) {
+      const { data: pendingTxs } = await supabase
+        .from('payment_transactions')
+        .select('booking_id, amount')
+        .in('booking_id', bookingIds)
+        .eq('status', 'pending');
+      for (const tx of pendingTxs || []) {
+        pendingByBooking[tx.booking_id] = (pendingByBooking[tx.booking_id] || 0) + Number(tx.amount || 0);
+      }
+    }
+
     const bookingsWithSignedUrls = await Promise.all(
       (bookings || []).map(async (booking) => {
         let signedReceiptUrl = booking.receipt_file_path;
@@ -90,6 +106,7 @@ export async function GET(req: NextRequest) {
 
         return {
           ...booking,
+          pending_payment_amount: pendingByBooking[booking.id] || 0,
           receipt_file_path: signedReceiptUrl,
           id_file_path: signedIdUrl,
         };

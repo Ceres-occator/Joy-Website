@@ -1,9 +1,10 @@
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser } from '@/utils/supabase/server';
 import { NextResponse } from 'next/server';
 
 export async function GET() {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
 
     const { data: bookings, error: dbError } = await supabase
       .from('bookings')
@@ -21,12 +22,8 @@ export async function GET() {
 
     if (bookings) {
       bookings.forEach((booking) => {
-        const collected =
-          booking.payment_mode === 'full'
-            ? Number(booking.total_price)
-            : booking.amount_paid && Number(booking.amount_paid) > 0
-              ? Number(booking.amount_paid)
-              : Number(booking.total_price) * 0.5;
+        // amount_paid only holds money an admin has verified
+        const collected = Number(booking.amount_paid || 0);
 
         totalRevenue += collected;
 
@@ -55,7 +52,8 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
 
     const {
       villaId,

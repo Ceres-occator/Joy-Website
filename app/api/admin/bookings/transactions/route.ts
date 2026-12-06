@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser } from '@/utils/supabase/server';
 import { dispatchBookingNotifications } from '@/utils/notifications';
 
 export async function GET(req: NextRequest) {
@@ -7,7 +7,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const bookingId = searchParams.get('bookingId');
 
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     let query = supabase
       .from('payment_transactions')
       .select('*, bookings(guest_id, customer_name, customer_phone, email, event_date, total_price, amount_paid, remaining_balance, villas(name))')
@@ -28,7 +29,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     const body = await req.json();
     const {
       bookingId,
@@ -147,7 +149,8 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     const body = await req.json();
     const {
       transactionId,

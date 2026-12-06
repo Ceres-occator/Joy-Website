@@ -525,7 +525,7 @@ export default function BookingForm({
                           : isDone
                           ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400'
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
-                      }`}
+}`}
                     >
                       {isDone ? <CheckCircle2 className="w-4 h-4" /> : item.num}
                     </span>
@@ -534,7 +534,7 @@ export default function BookingForm({
                         isActive
                           ? 'text-gray-900 dark:text-gray-100'
                           : 'text-gray-600 dark:text-gray-300'
-                      }`}
+}`}
                     >
                       {item.title}
                     </span>
@@ -543,7 +543,7 @@ export default function BookingForm({
                     <span
                       className={`mx-3 h-px flex-1 ${
                         isDone ? 'bg-emerald-600' : 'bg-gray-200 dark:bg-gray-800'
-                      }`}
+}`}
                     />
                   )}
                 </li>
@@ -562,22 +562,22 @@ export default function BookingForm({
                 <button
                   type="button"
                   onClick={() => setBookingPurpose('events')}
-                  className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                  className={`py-2.5 text-xs font-medium rounded-xl transition-colors cursor-pointer ${
                     bookingPurpose === 'events'
                       ? 'neu-btn-primary'
                       : 'text-slate-600 hover:text-slate-900'
-                  }`}
+}`}
                 >
                   Event / Party Venue
                 </button>
                 <button
                   type="button"
                   onClick={() => setBookingPurpose('accommodation')}
-                  className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                  className={`py-2.5 text-xs font-medium rounded-xl transition-colors cursor-pointer ${
                     bookingPurpose === 'accommodation'
                       ? 'neu-btn-primary'
                       : 'text-slate-600 hover:text-slate-900'
-                  }`}
+}`}
                 >
                   Overnight Stay
                 </button>
@@ -594,7 +594,7 @@ export default function BookingForm({
                     type="date"
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
-                    className="neu-input w-full px-3.5 py-3 text-sm font-medium text-slate-800"
+                    className="neu-input w-full px-4 py-3 text-sm font-medium text-slate-800"
                   />
                 </div>
                 <div>
@@ -604,7 +604,7 @@ export default function BookingForm({
                   <select
                     value={timeSlot}
                     onChange={(e) => setTimeSlot(e.target.value as TimeSlot)}
-                    className="neu-input w-full px-3.5 py-3 text-sm font-medium text-slate-800"
+                    className="neu-input w-full px-4 py-3 text-sm font-medium text-slate-800"
                   >
                     <option value="day">Daytime (8:00 AM – 5:00 PM)</option>
                     <option value="evening">Evening (6:00 PM – 7:00 AM)</option>
@@ -622,7 +622,7 @@ export default function BookingForm({
                       type="date"
                       value={checkInDate}
                       onChange={(e) => setCheckInDate(e.target.value)}
-                      className="neu-input w-full px-3.5 py-3 text-sm font-medium text-slate-800"
+                      className="neu-input w-full px-4 py-3 text-sm font-medium text-slate-800"
                     />
                   </div>
                   <div>
@@ -634,7 +634,7 @@ export default function BookingForm({
                       min={checkInDate || undefined}
                       value={checkOutDate}
                       onChange={(e) => setCheckOutDate(e.target.value)}
-                      className="neu-input w-full px-3.5 py-3 text-sm font-medium text-slate-800"
+                      className="neu-input w-full px-4 py-3 text-sm font-medium text-slate-800"
                     />
                   </div>
                 </div>
@@ -700,8 +700,8 @@ export default function BookingForm({
             )}
 
             {bookingPurpose === 'events' && packageOption === 'with_catering' && (
-              <div className="neu-inset p-4 text-sm text-amber-800 dark:text-amber-300 space-y-1.5">
-                <p className="font-extrabold flex items-center gap-1.5">
+              <div className="neu-inset p-4 text-sm text-amber-800 dark:text-amber-300 space-y-2">
+                <p className="font-medium flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                   Catering Payment Rule
                 </p>
@@ -731,7 +731,7 @@ export default function BookingForm({
             <div className="flex items-center justify-between pt-2">
               <div>
                 <span className="text-xs text-slate-500 block">Estimated Total</span>
-                <span className="text-lg font-extrabold font-mono text-emerald-700">
+                <span className="text-lg font-medium tabular-nums font-mono text-emerald-700">
                   {formatCurrency(priceBreakdown.aggregateTotalCost)}
                 </span>
               </div>
@@ -774,7 +774,7 @@ export default function BookingForm({
                         onChange={(e) => setAddOptionalOvernight(e.target.checked)}
                         className="accent-emerald-600 h-4 w-4 rounded"
                       />
-                      <span className="text-xs font-bold text-emerald-700">
+                      <span className="text-xs font-medium text-emerald-700">
                         Add Overnight Stay (+{formatCurrency(villaRules.overnightAddonBasePrice)})
                       </span>
                     </label>
@@ -819,11 +819,11 @@ export default function BookingForm({
                   }}
                   helperText={`Base rate covers up to ${villaRules.basePax} guests.`}
                 />
-                <div className="neu-inset p-3.5 flex flex-col justify-center text-xs">
-                  <span className="text-slate-500 font-bold text-xs uppercase">
+                <div className="neu-inset p-4 flex flex-col justify-center text-xs">
+                  <span className="text-slate-500 font-medium text-xs">
                     Extra Guest Surcharge
                   </span>
-                  <span className="font-mono font-bold text-slate-800 mt-0.5">
+                  <span className="font-mono font-medium tabular-nums text-slate-800 mt-0.5">
                     {excessPaxInput} extra ({formatCurrency(villaRules.accommodationExcessRate)}/each)
                   </span>
                 </div>
@@ -859,7 +859,7 @@ export default function BookingForm({
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="neu-btn inline-flex items-center gap-1.5 px-4 py-3 text-sm font-semibold"
+                className="neu-btn inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold"
               >
                 <ChevronLeft className="w-4 h-4" /> Back
               </button>
@@ -883,14 +883,14 @@ export default function BookingForm({
             <div className="neu-inset p-5 space-y-3 text-sm font-normal text-slate-700">
               <div className="flex justify-between items-center border-b border-slate-300/60 pb-2">
                 <h3 className="text-base font-semibold text-slate-800">Booking summary</h3>
-                <span className="neu-card-sm px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                <span className="neu-card-sm px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                   {totalGuests} Guests
                 </span>
               </div>
 
               <div className="flex justify-between">
                 <span className="text-slate-500">Guest:</span>
-                <span className="font-bold text-slate-800">
+                <span className="font-medium text-slate-800">
                   {fullName} ({phone})
                 </span>
               </div>
@@ -902,7 +902,7 @@ export default function BookingForm({
               )}
               <div className="flex justify-between">
                 <span className="text-slate-500">Schedule:</span>
-                <span className="font-bold text-slate-800">
+                <span className="font-medium text-slate-800">
                   {bookingPurpose === 'events'
                     ? `${eventDate} (${timeSlot === 'day' ? 'Daytime' : 'Evening'})`
                     : `${checkInDate} to ${checkOutDate} (${nightsCount} night${
@@ -919,7 +919,7 @@ export default function BookingForm({
                     : `${villaRules.basePax} Guests`}
                   )
                 </span>
-                <span className="font-mono text-slate-800 font-bold">
+                <span className="font-mono text-slate-800 font-medium tabular-nums">
                   {formatCurrency(priceBreakdown.fixedPackagePrice)}
                 </span>
               </div>
@@ -927,14 +927,14 @@ export default function BookingForm({
               {excessPaxInput > 0 && (
                 <div className="flex justify-between">
                   <span>Extra Guests ({excessPaxInput})</span>
-                  <span className="font-mono text-slate-800 font-bold">
+                  <span className="font-mono text-slate-800 font-medium tabular-nums">
                     {formatCurrency(priceBreakdown.excessPaxSurcharge)}
                   </span>
                 </div>
               )}
 
               {priceBreakdown.optionalOvernightAddonPrice > 0 && (
-                <div className="flex justify-between text-emerald-700 font-bold">
+                <div className="flex justify-between text-emerald-700 font-medium">
                   <span>Overnight Stay Add-on</span>
                   <span className="font-mono">
                     {formatCurrency(priceBreakdown.optionalOvernightAddonPrice)}
@@ -945,13 +945,13 @@ export default function BookingForm({
               {priceBreakdown.mandatoryCleaningFee > 0 && (
                 <div className="flex justify-between">
                   <span>Mandatory Cleaning Fee</span>
-                  <span className="font-mono text-slate-800 font-bold">
+                  <span className="font-mono text-slate-800 font-medium tabular-nums">
                     {formatCurrency(priceBreakdown.mandatoryCleaningFee)}
                   </span>
                 </div>
               )}
 
-              <div className="border-t border-slate-300/60 pt-2.5 flex justify-between items-center text-sm font-extrabold text-slate-800">
+              <div className="border-t border-slate-300/60 pt-2.5 flex justify-between items-center text-sm font-medium text-slate-800">
                 <span>Total Reservation Cost</span>
                 <span className="font-mono text-emerald-700 text-base">
                   {formatCurrency(priceBreakdown.aggregateTotalCost)}
@@ -960,7 +960,7 @@ export default function BookingForm({
 
               <div className="flex justify-between items-center text-xs text-slate-600 pt-1">
                 <span>Minimum Required Deposit ({minDepositPercent}%):</span>
-                <span className="font-mono font-extrabold text-slate-800">
+                <span className="font-mono font-medium tabular-nums text-slate-800">
                   {formatCurrency(minimumDepositAmount)}
                 </span>
               </div>
@@ -1001,7 +1001,7 @@ export default function BookingForm({
                       onClick={() => setWalkInGateway(gw.id as any)}
                       className={`py-2.5 px-2 text-sm font-medium rounded-md transition ${
                         walkInGateway === gw.id ? 'neu-btn-primary' : 'neu-btn'
-                      }`}
+}`}
                     >
                       {gw.label}
                     </button>
@@ -1014,7 +1014,7 @@ export default function BookingForm({
                     onClick={() => setWalkInPaymentPlan('half')}
                     className={`py-2.5 px-2 text-xs sm:text-sm font-medium rounded-md ${
                       walkInPaymentPlan === 'half' ? 'neu-btn-primary' : 'neu-btn'
-                    }`}
+}`}
                   >
                     {minDepositPercent}% Deposit ({formatCurrency(minimumDepositAmount)})
                   </button>
@@ -1023,7 +1023,7 @@ export default function BookingForm({
                     onClick={() => setWalkInPaymentPlan('full')}
                     className={`py-2.5 px-2 text-xs sm:text-sm font-medium rounded-md ${
                       walkInPaymentPlan === 'full' ? 'neu-btn-primary' : 'neu-btn'
-                    }`}
+}`}
                   >
                     100% Full ({formatCurrency(priceBreakdown.aggregateTotalCost)})
                   </button>
@@ -1032,7 +1032,7 @@ export default function BookingForm({
                     onClick={() => setWalkInPaymentPlan('custom')}
                     className={`py-2.5 px-2 text-xs sm:text-sm font-medium rounded-md ${
                       walkInPaymentPlan === 'custom' ? 'neu-btn-primary' : 'neu-btn'
-                    }`}
+}`}
                   >
                     Custom Amount
                   </button>
@@ -1078,12 +1078,12 @@ export default function BookingForm({
             ) : (
               /* PUBLIC GUEST AGREEMENTS & CHECKOUT REDIRECT */
               <div className="space-y-4">
-                <div className="flex items-center justify-between neu-inset px-3.5 py-2.5 text-xs">
+                <div className="flex items-center justify-between neu-inset px-4 py-2.5 text-xs">
                   <span className="text-slate-600">Need help before paying?</span>
                   <button
                     type="button"
                     onClick={() => setActivePopup('faq')}
-                    className="text-emerald-700 font-bold hover:underline"
+                    className="text-emerald-700 font-medium hover:underline"
                   >
                     View FAQs & Policies
                   </button>
@@ -1102,7 +1102,7 @@ export default function BookingForm({
                       <button
                         type="button"
                         onClick={() => setActivePopup('terms')}
-                        className="underline font-bold text-slate-800 hover:text-emerald-700"
+                        className="underline font-medium text-slate-800 hover:text-emerald-700"
                       >
                         Booking & Forfeiture Rules
                       </button>
@@ -1121,7 +1121,7 @@ export default function BookingForm({
                       <button
                         type="button"
                         onClick={() => setActivePopup('privacy')}
-                        className="underline font-bold text-slate-800 hover:text-emerald-700"
+                        className="underline font-medium text-slate-800 hover:text-emerald-700"
                       >
                         Privacy Policy
                       </button>
@@ -1133,7 +1133,7 @@ export default function BookingForm({
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="neu-btn inline-flex items-center gap-1.5 px-4 py-3.5 text-sm font-semibold"
+                    className="neu-btn inline-flex items-center gap-2 px-4 py-3.5 text-sm font-semibold"
                   >
                     <ChevronLeft className="w-4 h-4" /> Back
                   </button>

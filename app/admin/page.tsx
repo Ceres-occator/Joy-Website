@@ -5,10 +5,10 @@ export default function AdminIndexPage() {
     <section className="mx-auto max-w-4xl space-y-6 font-sans">
       <div className="neu-card p-6 sm:p-8 space-y-5">
         <div>
-          <p className="text-xs uppercase tracking-widest text-emerald-600 font-bold">
+          <p className="text-xs text-emerald-600 font-medium">
             Staff Portal
           </p>
-          <h2 className="mt-2 text-2xl sm:text-3xl font-black text-slate-900">
+          <h2 className="mt-2 text-2xl sm:text-3xl font-semibold text-slate-900">
             Welcome to the Admin Panel
           </h2>
           <p className="mt-2 text-sm text-slate-600">

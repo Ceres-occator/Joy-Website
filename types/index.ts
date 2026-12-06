@@ -92,6 +92,8 @@ export interface BookingRecord {
   total_price: number;
   amount_paid: number;
   remaining_balance: number;
+  /** Submitted by the customer but not yet verified by an admin (admin bookings API only). */
+  pending_payment_amount?: number;
   payment_mode?: string;
   payment_gateway?: PaymentGateway;
   payment_channel?: string | null;

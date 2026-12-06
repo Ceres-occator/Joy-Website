@@ -36,7 +36,7 @@ export default function ContactPage() {
       <div className="grid gap-12 md:grid-cols-2 items-start">
         <div className="space-y-5">
           <p className="eyebrow">Get in touch</p>
-          <h2 className="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-gray-100 leading-tight">
+          <h2 className="text-4xl sm:text-5xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 leading-tight">
             Contact <span className="text-emerald-600">us</span>
           </h2>
           <p className="text-base sm:text-lg text-gray-600 dark:text-gray-300 leading-relaxed">
@@ -63,7 +63,7 @@ export default function ContactPage() {
       <div className="space-y-10">
         <div className="space-y-2">
           <p className="eyebrow">Ways to reach us</p>
-          <h3 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+          <h3 className="text-3xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
             Contact channels
           </h3>
         </div>
@@ -75,7 +75,7 @@ export default function ContactPage() {
               className="flex flex-col justify-between gap-6 border-t border-gray-200 dark:border-gray-800 pt-5"
             >
               <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {channel.subtitle}
                 </p>
                 <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100">

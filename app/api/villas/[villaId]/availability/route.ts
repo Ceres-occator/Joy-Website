@@ -1,4 +1,4 @@
-import { createClient } from '@/utils/supabase/server';
+import { createServiceClient } from '@/utils/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -33,7 +33,7 @@ export async function GET(
     }
     const villaId = parsedVillaId.data;
 
-    const supabase = await createClient();
+    const supabase = await createServiceClient();
 
     // Use non-PII SECURITY DEFINER RPC `get_villa_booked_slots` (with fallback)
     let bookings: Array<{

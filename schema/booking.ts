@@ -177,6 +177,12 @@ export const BookingSchema = z
 
     paymentMode: z.enum(['half', 'full']).optional().default('half'),
 
+    /**
+     * How much the customer is paying now. The server checks it against the minimum deposit and
+     * the server-calculated total; it is recorded as pending until an admin verifies it.
+     */
+    amountToPay: z.coerce.number().min(0).max(10_000_000).optional(),
+
     paymentGateway: z.enum(['paymongo', 'manual', 'cash']).optional().default('manual'),
 
     paymentChannel: z

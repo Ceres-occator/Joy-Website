@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, HelpCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, HelpCircle, X } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import type { FAQItem } from '@/types';
 import { AdminTableSkeleton } from '@/components/ui/Skeleton';
@@ -111,15 +111,15 @@ export default function AdminFAQPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Help Center</p>
-          <h2 className="text-2xl font-extrabold text-slate-800 sm:text-3xl">Manage FAQs</h2>
+          <p className="text-xs font-medium text-emerald-700">Help Center</p>
+          <h2 className="text-2xl font-semibold text-slate-800 sm:text-3xl">Manage FAQs</h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Add or edit common questions and answers shown to guests on the website.
           </p>
         </div>
         <button
           onClick={openCreateModal}
-          className="neu-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold"
+          className="neu-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium"
         >
           <Plus className="w-4 h-4" /> Add Question
         </button>
@@ -134,7 +134,7 @@ export default function AdminFAQPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600 border-collapse">
-              <thead className="font-extrabold text-slate-400 uppercase tracking-wider text-xs border-b border-slate-300/60">
+              <thead className="font-medium text-slate-400 text-xs border-b border-slate-300/60">
                 <tr>
                   <th className="p-4 w-16 text-center">Order</th>
                   <th className="p-4">Question & Answer</th>
@@ -144,11 +144,11 @@ export default function AdminFAQPage() {
               <tbody className="divide-y divide-slate-300/50 font-medium">
                 {faqs.map((faq) => (
                   <tr key={faq.id} className="hover:bg-white/30 transition-colors">
-                    <td className="p-4 font-mono font-bold text-center text-slate-500">
+                    <td className="p-4 font-mono font-medium tabular-nums text-center text-slate-500">
                       {faq.display_order}
                     </td>
-                    <td className="p-4 space-y-1.5">
-                      <div className="font-extrabold text-slate-800 text-sm flex items-start gap-2">
+                    <td className="p-4 space-y-2">
+                      <div className="font-medium text-slate-800 text-sm flex items-start gap-2">
                         <HelpCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                         {faq.question}
                       </div>
@@ -193,44 +193,46 @@ export default function AdminFAQPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-300/60 pb-3">
-              <h3 className="font-extrabold text-slate-800 text-base">
+              <h3 className="font-semibold text-slate-800 text-base">
                 {editId ? 'Edit Question' : 'Add New Question'}
               </h3>
               <button
+                type="button"
                 onClick={() => setShowModal(false)}
-                className="neu-btn px-2.5 py-1 text-slate-500 font-bold"
+                aria-label="Close"
+                className="neu-btn inline-flex items-center justify-center w-8 h-8 text-slate-500"
               >
-                ✕
+                <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 font-semibold text-slate-700">
               <div>
-                <label className="block mb-1.5 text-slate-600 text-xs font-bold">Question</label>
+                <label className="block mb-2 text-slate-600 text-xs font-medium">Question</label>
                 <input
                   type="text"
                   required
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder="e.g., What are the check-in and check-out times?"
-                  className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold text-slate-800"
+                  className="neu-input w-full px-4 py-2.5 text-sm font-semibold text-slate-800"
                 />
               </div>
 
               <div>
-                <label className="block mb-1.5 text-slate-600 text-xs font-bold">Answer</label>
+                <label className="block mb-2 text-slate-600 text-xs font-medium">Answer</label>
                 <textarea
                   required
                   rows={4}
                   value={answer}
                   onChange={(e) => setAnswer(e.target.value)}
                   placeholder="Write a clear, helpful answer for your guests..."
-                  className="neu-input w-full px-3.5 py-2.5 text-sm font-medium text-slate-800 resize-none"
+                  className="neu-input w-full px-4 py-2.5 text-sm font-medium text-slate-800 resize-none"
                 />
               </div>
 
               <div>
-                <label className="block mb-1.5 text-slate-600 text-xs font-bold">
+                <label className="block mb-2 text-slate-600 text-xs font-medium">
                   Display Order (1 shows first)
                 </label>
                 <input
@@ -238,14 +240,14 @@ export default function AdminFAQPage() {
                   required
                   value={order}
                   onChange={(e) => setOrder(Number(e.target.value))}
-                  className="neu-input w-full px-3.5 py-2.5 text-sm font-mono font-bold text-slate-800"
+                  className="neu-input w-full px-4 py-2.5 text-sm font-mono font-medium tabular-nums text-slate-800"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="neu-btn-primary w-full font-bold py-3 text-xs mt-2"
+                className="neu-btn-primary w-full font-medium py-3 text-xs mt-2"
               >
                 {submitting ? 'Saving...' : 'Save Question'}
               </button>

@@ -1,10 +1,11 @@
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser } from '@/utils/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatchBookingNotifications } from '@/utils/notifications';
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     const { bookingId, action } = await req.json();
 
     if (!bookingId || !action) {
@@ -24,6 +25,35 @@ export async function POST(req: NextRequest) {
       targetStatus = 'completed';
     } else {
       return NextResponse.json({ error: 'Invalid booking action.' }, { status: 400 });
+    }
+
+    // Review the booking's pending payments first. Approving adds each one to amount_paid exactly
+    // once (in the database, see review_payment_transaction); rejecting leaves amount_paid alone.
+    if (action === 'approve' || action === 'reject') {
+      const { data: pendingTxs, error: txErr } = await supabase
+        .from('payment_transactions')
+        .select('id')
+        .eq('booking_id', bookingId)
+        .eq('status', 'pending');
+      if (txErr) throw txErr;
+
+      for (const tx of pendingTxs || []) {
+        const { error: reviewErr } = await supabase.rpc('review_payment_transaction', {
+          p_transaction_id: tx.id,
+          p_new_status: action === 'approve' ? 'verified' : 'rejected',
+        });
+        // P0002 = reviewed in the meantime by someone else; anything else is a real failure
+        if (reviewErr && reviewErr.code !== 'P0002') throw reviewErr;
+      }
+
+      if (action === 'reject') {
+        await supabase
+          .from('booking_audit_history')
+          .update({ status: 'rejected' })
+          .eq('booking_id', bookingId)
+          .eq('status', 'pending_approval')
+          .in('type', ['payment_installment']);
+      }
     }
 
     const { data: existing } = await supabase
@@ -54,18 +84,6 @@ export async function POST(req: NextRequest) {
 
     if (error) {
       throw error;
-    }
-
-    // Update payment_transactions status to match
-    if (action === 'approve' || action === 'reject') {
-      await supabase
-        .from('payment_transactions')
-        .update({
-          status: action === 'approve' ? 'verified' : 'rejected',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('booking_id', bookingId)
-        .eq('status', 'pending');
     }
 
     // Send SMS + Email notification to customer and admin

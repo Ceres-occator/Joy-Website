@@ -1,11 +1,13 @@
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser } from '@/utils/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatchBookingNotifications } from '@/utils/notifications';
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { bookingId, logId, action, amount, referenceNumber } = await req.json();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
+    // `amount` from the browser is ignored: the amount always comes from the stored payment record.
+    const { bookingId, logId, action, referenceNumber } = await req.json();
 
     if (!bookingId || !logId || !action) {
       return NextResponse.json(
@@ -14,86 +16,91 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    const role = user?.app_metadata?.role || user?.user_metadata?.role;
-    if (role && role !== 'owner' && role !== 'admin') {
-      return NextResponse.json(
-        { error: 'Only the owner or admin can verify payments.' },
-        { status: 403 }
-      );
+    if (!['approved', 'rejected', 'failed'].includes(action)) {
+      return NextResponse.json({ error: 'Invalid action.' }, { status: 400 });
     }
 
-    // 1. Fetch authoritative current booking
-    const { data: booking, error: bErr } = await supabase
-      .from('bookings')
-      .select('*, villas(name, address)')
-      .eq('id', bookingId)
-      .single();
-
-    if (bErr || !booking) {
-      return NextResponse.json({ error: 'Booking not found.' }, { status: 404 });
-    }
-
+    // 1. Find the payment record. The history list sends either `tx_<transaction id>` or the id of
+    //    a booking_audit_history row, which is matched to its payment by reference number.
     const isRawTx = typeof logId === 'string' && logId.startsWith('tx_');
-    const rawTxId = isRawTx ? logId.replace(/^tx_/, '') : null;
+    let transactionId: string | null = isRawTx ? logId.replace(/^tx_/, '') : null;
+    let auditRef: string | null = referenceNumber || null;
 
-    // 2. Fetch existing payment transaction or audit record to verify idempotency
-    let alreadyApproved = false;
-
-    if (isRawTx && rawTxId) {
-      const { data: tx } = await supabase
-        .from('payment_transactions')
-        .select('*')
-        .eq('id', rawTxId)
-        .maybeSingle();
-
-      if (tx && (tx.status === 'paid' || tx.status === 'verified')) {
-        alreadyApproved = true;
-      }
-    } else {
+    if (!isRawTx) {
       const { data: auditRow } = await supabase
         .from('booking_audit_history')
-        .select('*')
+        .select('id, booking_id, status, reference_number')
         .eq('id', logId)
+        .eq('booking_id', bookingId)
         .maybeSingle();
 
-      if (auditRow && (auditRow.status === 'approved' || auditRow.status === 'paid')) {
-        alreadyApproved = true;
+      if (!auditRow) {
+        return NextResponse.json({ error: 'Payment record not found.' }, { status: 404 });
+      }
+      if (auditRow.status === 'approved' || auditRow.status === 'paid' || auditRow.status === 'rejected') {
+        return NextResponse.json({ error: 'This payment has already been reviewed.' }, { status: 400 });
+      }
+      auditRef = auditRow.reference_number || auditRef;
+
+      if (auditRef) {
+        const { data: tx } = await supabase
+          .from('payment_transactions')
+          .select('id')
+          .eq('booking_id', bookingId)
+          .eq('reference_number', auditRef)
+          .eq('status', 'pending')
+          .order('created_at', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        transactionId = tx?.id ?? null;
       }
     }
 
-    if (alreadyApproved) {
+    if (!transactionId) {
       return NextResponse.json(
-        { error: 'This payment has already been approved and recorded.' },
-        { status: 400 }
+        { error: 'No pending payment record matches this entry. Adjust the booking amounts manually.' },
+        { status: 404 }
       );
     }
 
-    // 3. Process Rejection
-    if (action === 'rejected' || action === 'failed') {
-      if (isRawTx && rawTxId) {
-        await supabase
-          .from('payment_transactions')
-          .update({ status: 'failed', updated_at: new Date().toISOString() })
-          .eq('id', rawTxId);
-      } else {
-        await supabase
-          .from('booking_audit_history')
-          .update({ status: 'rejected' })
-          .eq('id', logId);
+    // 2. Mark the payment reviewed and, when approved, add it to amount_paid. Both happen in one
+    //    database transaction, and only for a payment that is still pending, so it can't count twice.
+    const newStatus = action === 'approved' ? 'paid' : action === 'failed' ? 'failed' : 'rejected';
+    const { data: review, error: reviewErr } = await supabase.rpc('review_payment_transaction', {
+      p_transaction_id: transactionId,
+      p_new_status: newStatus,
+    });
 
-        if (referenceNumber) {
-          await supabase
-            .from('payment_transactions')
-            .update({ status: 'failed', updated_at: new Date().toISOString() })
-            .eq('booking_id', bookingId)
-            .eq('reference_number', referenceNumber);
-        }
-      }
+    if (reviewErr) {
+      const alreadyDone = reviewErr.code === 'P0002';
+      return NextResponse.json(
+        { error: reviewErr.message || 'Could not review this payment.' },
+        { status: alreadyDone ? 400 : 500 }
+      );
+    }
 
+    const reviewedTx = (review as any)?.transaction;
+    auditRef = reviewedTx?.reference_number || auditRef;
+
+    // 3. Keep the guest-facing history in step
+    const auditStatus = action === 'approved' ? 'approved' : 'rejected';
+    if (!isRawTx) {
+      await supabase.from('booking_audit_history').update({ status: auditStatus }).eq('id', logId);
+    } else if (auditRef) {
+      await supabase
+        .from('booking_audit_history')
+        .update({ status: auditStatus })
+        .eq('booking_id', bookingId)
+        .eq('reference_number', auditRef)
+        .eq('status', 'pending_approval');
+    }
+
+    if (action !== 'approved') {
+      const { data: booking } = await supabase
+        .from('bookings')
+        .select('*, villas(name, address)')
+        .eq('id', bookingId)
+        .single();
       return NextResponse.json({
         success: true,
         message: 'Payment declined.',
@@ -102,66 +109,34 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 4. Process Approval
-    if (action === 'approved') {
-      const paymentAmount = Number(amount || 0);
-      const currentPaid = Number(booking.amount_paid || 0);
-      const totalPrice = Number(booking.total_price || 0);
+    // 4. Catering is confirmed once enough verified money has come in
+    {
+      const { data: booking } = await supabase
+        .from('bookings')
+        .select('package_option, amount_paid, catering_required_amount, catering_status')
+        .eq('id', bookingId)
+        .single();
 
-      const updatedPaid = currentPaid + paymentAmount;
-      const updatedRemaining = Math.max(0, totalPrice - updatedPaid);
+      if (
+        booking?.package_option === 'with_catering' &&
+        booking.catering_status !== 'confirmed' &&
+        Number(booking.amount_paid || 0) >= Number(booking.catering_required_amount || 0)
+      ) {
+        await supabase
+          .from('bookings')
+          .update({ catering_status: 'confirmed', updated_at: new Date().toISOString() })
+          .eq('id', bookingId);
+      }
+    }
 
-      const cateringReq = Number(booking.catering_required_amount || 5000);
-      const nextCateringStatus =
-        booking.package_option === 'with_catering' && updatedPaid >= cateringReq
-          ? 'confirmed'
-          : booking.catering_status;
-
-      // Update booking financial totals
+    {
       const { data: updatedBooking, error: updateErr } = await supabase
         .from('bookings')
-        .update({
-          amount_paid: updatedPaid,
-          remaining_balance: updatedRemaining,
-          payment_mode: updatedRemaining <= 0 ? 'full' : 'half',
-          ...(nextCateringStatus ? { catering_status: nextCateringStatus } : {}),
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', bookingId)
         .select('*, villas(name, address)')
+        .eq('id', bookingId)
         .single();
 
       if (updateErr) throw updateErr;
-
-      // Update payment record statuses
-      if (isRawTx && rawTxId) {
-        await supabase
-          .from('payment_transactions')
-          .update({ status: 'paid', updated_at: new Date().toISOString() })
-          .eq('id', rawTxId);
-
-        // Also update matching booking_audit_history if reference_number matches
-        if (referenceNumber) {
-          await supabase
-            .from('booking_audit_history')
-            .update({ status: 'approved' })
-            .eq('booking_id', bookingId)
-            .eq('reference_number', referenceNumber);
-        }
-      } else {
-        await supabase
-          .from('booking_audit_history')
-          .update({ status: 'approved' })
-          .eq('id', logId);
-
-        if (referenceNumber) {
-          await supabase
-            .from('payment_transactions')
-            .update({ status: 'paid', updated_at: new Date().toISOString() })
-            .eq('booking_id', bookingId)
-            .eq('reference_number', referenceNumber);
-        }
-      }
 
       // Dispatch booking updated notification
       if (updatedBooking) {
@@ -209,8 +184,6 @@ export async function POST(req: NextRequest) {
         status: 'approved',
       });
     }
-
-    return NextResponse.json({ error: 'Invalid action.' }, { status: 400 });
   } catch (error: any) {
     console.error('approve-payment error:', error);
     return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });

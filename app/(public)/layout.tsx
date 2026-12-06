@@ -24,7 +24,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <header className="sticky top-0 z-40 border-b border-gray-200 dark:border-gray-800 bg-white/85 dark:bg-[#0a0e15]/85 backdrop-blur-md">
         <div className="mx-auto max-w-6xl px-4 md:px-8 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex flex-col justify-center leading-tight min-w-0">
-            <span className="text-sm sm:text-base font-bold tracking-tight text-gray-900 dark:text-gray-100 truncate">
+            <span className="text-sm sm:text-base font-medium tracking-tight text-gray-900 dark:text-gray-100 truncate">
               Joy&apos;s Events and Party Place
             </span>
             <span className="hidden sm:block text-xs text-gray-600 dark:text-gray-300">
@@ -45,7 +45,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                       active
                         ? 'text-gray-900 dark:text-gray-100 after:absolute after:inset-x-3 after:-bottom-[15px] after:h-0.5 after:bg-emerald-600'
                         : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100'
-                    }`}
+}`}
                   >
                     {item.label}
                   </Link>
@@ -79,7 +79,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
                   active
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : 'text-gray-600 dark:text-gray-300'
-                }`}
+}`}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} />
                 <span className="text-xs font-medium">

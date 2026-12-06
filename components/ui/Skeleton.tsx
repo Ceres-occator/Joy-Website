@@ -68,7 +68,7 @@ export function AdminTableSkeleton({ rows = 6 }: { rows?: number }) {
         </div>
         {Array.from({ length: rows }).map((_, rowIdx) => (
           <div key={rowIdx} className="grid grid-cols-6 gap-4 py-3 items-center">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <SkeletonBox className="h-4 w-28" />
               <SkeletonBox className="h-3 w-20" />
             </div>
@@ -137,7 +137,7 @@ export function CalendarSkeleton() {
       {Array.from({ length: 35 }).map((_, idx) => (
         <div key={idx} className="neu-inset-sm p-2.5 min-h-[82px] flex flex-col justify-between">
           <SkeletonBox className="h-3.5 w-6" />
-          <div className="space-y-1.5 w-full">
+          <div className="space-y-2 w-full">
             <SkeletonBox className="h-4 w-full" />
             <SkeletonBox className="h-4 w-full" />
           </div>

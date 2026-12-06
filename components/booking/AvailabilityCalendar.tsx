@@ -92,13 +92,13 @@ export default function AvailabilityCalendar({ villaId }: AvailabilityCalendarPr
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-7 gap-1.5" aria-busy="true">
+        <div className="grid grid-cols-7 gap-2" aria-busy="true">
           {Array.from({ length: 35 }).map((_, i) => (
             <SkeletonBox key={i} className="aspect-square w-full rounded-full" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 gap-2">
           {Array.from({ length: firstDayIndex }).map((_, i) => (
             <div key={`empty-${i}`} className="aspect-square" />
           ))}

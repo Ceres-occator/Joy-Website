@@ -50,7 +50,7 @@ export default function BookingPolicyModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-300/60 pb-3 mb-4 shrink-0">
-          <h3 className="font-extrabold text-slate-800 text-base">
+          <h3 className="font-semibold text-slate-800 text-base">
             {activePopup === 'faq' && 'Common Questions'}
             {activePopup === 'terms' && 'Booking Rules & Cancellation Policy'}
             {activePopup === 'privacy' && 'Privacy Policy'}
@@ -58,7 +58,7 @@ export default function BookingPolicyModal({
           <button
             type="button"
             onClick={onClose}
-            className="neu-btn px-2.5 h-8 flex items-center justify-center font-bold text-slate-600"
+            className="neu-btn px-2.5 h-8 flex items-center justify-center font-medium text-slate-600"
           >
             Close
           </button>
@@ -68,8 +68,8 @@ export default function BookingPolicyModal({
           {activePopup === 'faq' && (
             <div className="space-y-3">
               {quickFaqs.map((faq, idx) => (
-                <div key={idx} className="neu-inset p-4 space-y-1.5">
-                  <p className="font-bold text-slate-800 text-xs">
+                <div key={idx} className="neu-inset p-4 space-y-2">
+                  <p className="font-medium text-slate-800 text-xs">
                     <span className="text-emerald-600 mr-1">Q:</span>
                     {faq.q}
                   </p>
@@ -81,8 +81,8 @@ export default function BookingPolicyModal({
 
           {activePopup === 'terms' && (
             <div className="space-y-4">
-              <div className="neu-inset p-4 space-y-1.5">
-                <h4 className="font-bold text-slate-800">
+              <div className="neu-inset p-4 space-y-2">
+                <h4 className="font-semibold text-slate-800">
                   1. Deposit ({minDepositPercent}%) & Cancellation Forfeiture ({forfeitureDays} Days)
                 </h4>
                 <p className="text-slate-600">
@@ -93,8 +93,8 @@ export default function BookingPolicyModal({
                 </p>
               </div>
 
-              <div className="neu-inset p-4 space-y-1.5">
-                <h4 className="font-bold text-slate-800">2. Catering Deadline Rule (1 Week Prior)</h4>
+              <div className="neu-inset p-4 space-y-2">
+                <h4 className="font-semibold text-slate-800">2. Catering Deadline Rule (1 Week Prior)</h4>
                 <p className="text-slate-600">
                   For bookings with catering, a minimum payment of{' '}
                   <strong>{formatCurrency(cateringRequiredAmount)}</strong> must be settled at least{' '}
@@ -103,8 +103,8 @@ export default function BookingPolicyModal({
                 </p>
               </div>
 
-              <div className="neu-inset p-4 space-y-1.5">
-                <h4 className="font-bold text-slate-800">3. Guest Limits & Security Deposit</h4>
+              <div className="neu-inset p-4 space-y-2">
+                <h4 className="font-semibold text-slate-800">3. Guest Limits & Security Deposit</h4>
                 <p className="text-slate-600">
                   Only the declared number of guests may enter. A refundable{' '}
                   <strong>₱3,000 cash security deposit</strong> and any remaining balance are
@@ -132,7 +132,7 @@ export default function BookingPolicyModal({
           <button
             type="button"
             onClick={onClose}
-            className="neu-btn-primary w-full font-bold py-2.5 text-xs"
+            className="neu-btn-primary w-full font-medium py-2.5 text-xs"
           >
             Got It
           </button>

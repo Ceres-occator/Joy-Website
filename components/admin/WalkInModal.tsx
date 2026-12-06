@@ -48,10 +48,10 @@ export default function WalkInModal({
         {/* Modal Header & Venue Selector */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-300/60 pb-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
+            <p className="text-xs font-medium text-emerald-700">
               Admin Walk-In Portal
             </p>
-            <h3 className="font-extrabold text-slate-800 text-lg">
+            <h3 className="font-semibold text-slate-800 text-lg">
               Create Walk-In Cash or Online Booking
             </h3>
             <p className="text-xs text-slate-500">
@@ -64,7 +64,7 @@ export default function WalkInModal({
             <select
               value={activeVilla.id}
               onChange={(e) => handleSelectVilla(e.target.value)}
-              className="neu-input px-4 py-2.5 text-xs font-extrabold text-slate-800 cursor-pointer"
+              className="neu-input px-4 py-2.5 text-xs font-medium text-slate-800 cursor-pointer"
             >
               {villas.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -76,7 +76,7 @@ export default function WalkInModal({
             <button
               type="button"
               onClick={onClose}
-              className="neu-btn px-3 h-9 flex items-center justify-center font-bold text-slate-600 shrink-0"
+              className="neu-btn px-3 h-9 flex items-center justify-center font-medium text-slate-600 shrink-0"
             >
               Close
             </button>
@@ -97,7 +97,7 @@ export default function WalkInModal({
                 categoryType={['Events', 'Accommodation']}
                 isWalkInMode={true}
                 onWalkInSuccess={() => {
-                  alert('Walk-in booking confirmed and customer receipt sent!');
+                  alert('Walk-in booking confirmed and receipt sent to the guest');
                   if (onSuccess) onSuccess();
                   onClose();
                 }}

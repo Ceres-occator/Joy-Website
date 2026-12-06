@@ -195,7 +195,7 @@ export default function ManageRoomsPage() {
         body: JSON.stringify(bodyPayload),
       });
       if (res.ok) {
-        alert('Villa, minimum deposit rate, and map coordinates saved!');
+        alert('Villa, minimum deposit and map location saved');
         closeFormModal();
         loadInitialData();
         setSelectedVilla(null);
@@ -363,10 +363,10 @@ export default function ManageRoomsPage() {
   return (
     <section className="space-y-6 max-w-6xl mx-auto animate-fadeIn pb-12 font-sans">
       <div>
-        <p className="text-xs uppercase tracking-widest text-emerald-600 dark:text-emerald-400 font-bold">
+        <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
           Villas, Rates &amp; Map Locations
         </p>
-        <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">
+        <h2 className="text-2xl sm:text-3xl font-semibold text-gray-900 dark:text-gray-100">
           Manage Villas, Deposit Rates &amp; Pricing
         </h2>
         <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 mt-0.5">
@@ -377,7 +377,7 @@ export default function ManageRoomsPage() {
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+          <h3 className="text-xs font-semibold text-gray-600 dark:text-gray-300">
             Your Villas
           </h3>
           <button
@@ -401,7 +401,7 @@ export default function ManageRoomsPage() {
                 onClick={() => setSelectedVilla(vil)}
                 className={`neu-card p-5 cursor-pointer transition flex flex-col justify-between min-h-[165px] ${
                   isSelected ? 'ring-2 ring-emerald-500' : ''
-                }`}
+}`}
               >
                 <div className="flex gap-4">
                   {coverImg && (
@@ -412,20 +412,20 @@ export default function ManageRoomsPage() {
                     />
                   )}
                   <div className="space-y-1 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       {vil.category_type?.map((c) => (
                         <span
                           key={c}
-                          className="text-xs font-semibold uppercase neu-inset-sm text-emerald-700 dark:text-emerald-400 px-2 py-0.5"
+                          className="text-xs font-semibold neu-inset-sm text-emerald-700 dark:text-emerald-400 px-2 py-0.5"
                         >
                           {c}
                         </span>
                       ))}
-                      <span className="text-xs font-mono font-semibold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800/60">
+                      <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800/60">
                         Min. Deposit: {depositPct}%
                       </span>
                     </div>
-                    <h4 className="font-bold text-gray-900 dark:text-gray-100 text-base">
+                    <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-base">
                       {vil.name}
                     </h4>
                     <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2 leading-relaxed">
@@ -447,7 +447,7 @@ export default function ManageRoomsPage() {
                       e.stopPropagation();
                       openEditVillaForm(vil);
                     }}
-                    className="neu-btn px-3.5 py-1.5 text-gray-900 dark:text-gray-100"
+                    className="neu-btn px-4 py-1.5 text-gray-900 dark:text-gray-100"
                   >
                     Edit Villa &amp; Deposit
                   </button>
@@ -457,7 +457,7 @@ export default function ManageRoomsPage() {
                       e.stopPropagation();
                       deleteVilla(vil.id);
                     }}
-                    className="neu-btn px-3.5 py-1.5 text-rose-600 dark:text-rose-400"
+                    className="neu-btn px-4 py-1.5 text-rose-600 dark:text-rose-400"
                   >
                     Delete
                   </button>
@@ -471,7 +471,7 @@ export default function ManageRoomsPage() {
       {selectedVilla && (
         <div className="grid gap-6 md:grid-cols-[240px_1fr] pt-6 border-t border-gray-200 dark:border-gray-800 animate-fadeIn">
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-gray-600 dark:text-gray-300">
               Packages ({selectedVilla.name})
             </h4>
             <div className="space-y-2">
@@ -479,13 +479,13 @@ export default function ManageRoomsPage() {
                 <div
                   key={pkg.id}
                   onClick={() => setSelectedPackage(pkg)}
-                  className={`p-3.5 rounded-lg text-xs cursor-pointer transition flex flex-col justify-between ${
+                  className={`p-4 rounded-lg text-xs cursor-pointer transition flex flex-col justify-between ${
                     selectedPackage?.id === pkg.id
                       ? 'neu-btn-primary'
                       : 'neu-card-sm text-gray-900 dark:text-gray-100'
-                  }`}
+}`}
                 >
-                  <p className="font-bold uppercase tracking-wide text-xs">
+                  <p className="font-medium text-xs">
                     {formatPackageLabel(pkg.name)}
                   </p>
                   <p className="text-xs mt-0.5 opacity-90">
@@ -498,14 +498,14 @@ export default function ManageRoomsPage() {
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+              <h4 className="text-xs font-semibold text-gray-600 dark:text-gray-300">
                 Price Tiers
               </h4>
               {selectedPackage && (
                 <button
                   type="button"
                   onClick={openNewRateTierForm}
-                  className="neu-btn-primary font-semibold text-xs px-3.5 py-2"
+                  className="neu-btn-primary font-semibold text-xs px-4 py-2"
                 >
                   + Add Price Tier
                 </button>
@@ -523,13 +523,13 @@ export default function ManageRoomsPage() {
             ) : (
               <div className="neu-card p-2 overflow-hidden">
                 <table className="w-full text-left text-xs text-gray-900 dark:text-gray-100">
-                  <thead className="font-semibold border-b border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 uppercase">
+                  <thead className="font-semibold border-b border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300">
                     <tr>
-                      <th className="p-3.5">Guest Limit</th>
-                      <th className="p-3.5">Time Slot</th>
-                      <th className="p-3.5">Days</th>
-                      <th className="p-3.5">Price</th>
-                      <th className="p-3.5 text-right">Actions</th>
+                      <th className="p-4">Guest Limit</th>
+                      <th className="p-4">Time Slot</th>
+                      <th className="p-4">Days</th>
+                      <th className="p-4">Price</th>
+                      <th className="p-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -538,21 +538,21 @@ export default function ManageRoomsPage() {
                         key={tier.id}
                         className="hover:bg-gray-50 dark:hover:bg-gray-800/40"
                       >
-                        <td className="p-3.5 font-semibold text-gray-900 dark:text-gray-100">
+                        <td className="p-4 font-semibold text-gray-900 dark:text-gray-100">
                           Up to {tier.base_pax} Guests
                         </td>
-                        <td className="p-3.5 uppercase font-medium text-gray-600 dark:text-gray-300">
+                        <td className="p-4 font-medium text-gray-600 dark:text-gray-300">
                           {tier.time_of_day}
                         </td>
-                        <td className="p-3.5">
-                          <span className="px-2.5 py-0.5 rounded neu-inset-sm text-xs font-semibold uppercase text-gray-900 dark:text-gray-100">
+                        <td className="p-4">
+                          <span className="px-2.5 py-0.5 rounded neu-inset-sm text-xs font-semibold text-gray-900 dark:text-gray-100">
                             {tier.day_group === 'weekday' ? 'Weekday' : 'Weekend / Holiday'}
                           </span>
                         </td>
-                        <td className="p-3.5 font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm">
+                        <td className="p-4 font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400 text-sm">
                           {formatCurrency(tier.price)}
                         </td>
-                        <td className="p-3.5 text-right">
+                        <td className="p-4 text-right">
                           <button
                             type="button"
                             onClick={() => deleteRateTier(tier.id)}
@@ -581,7 +581,7 @@ export default function ManageRoomsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-              <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base">
+              <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base">
                 {activeForm === 'villa'
                   ? editTargetId
                     ? 'Edit Villa, Minimum Deposit & Map Location'
@@ -602,8 +602,8 @@ export default function ManageRoomsPage() {
                 onSubmit={saveVilla}
                 className="space-y-4 max-h-[78vh] overflow-y-auto pr-1"
               >
-                <div className="neu-inset p-3.5 space-y-2">
-                  <span className="block text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+                <div className="neu-inset p-4 space-y-2">
+                  <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">
                     Quick Setup Presets
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -634,7 +634,7 @@ export default function ManageRoomsPage() {
                 {/* Villa Name, Per-Villa Minimum Deposit & Photo Upload */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div>
-                    <label className="block font-semibold mb-1.5 text-gray-600 dark:text-gray-300">
+                    <label className="block font-semibold mb-2 text-gray-600 dark:text-gray-300">
                       Villa Name *
                     </label>
                     <input
@@ -642,11 +642,11 @@ export default function ManageRoomsPage() {
                       required
                       value={villaName}
                       onChange={(e) => setVillaName(e.target.value)}
-                      className="neu-input w-full px-3.5 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-100"
+                      className="neu-input w-full px-4 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-100"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1.5 text-gray-600 dark:text-gray-300 flex items-center gap-1">
+                    <label className="block font-semibold mb-2 text-gray-600 dark:text-gray-300 flex items-center gap-1">
                       <Percent className="w-3.5 h-3.5 text-emerald-600" />
                       Minimum Deposit (%) *
                     </label>
@@ -661,11 +661,11 @@ export default function ManageRoomsPage() {
                           Math.min(100, Math.max(0, Number(e.target.value) || 0))
                         )
                       }
-                      className="neu-input w-full px-3.5 py-2.5 text-sm font-mono font-bold text-emerald-700 dark:text-emerald-400"
+                      className="neu-input w-full px-4 py-2.5 text-sm font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1.5 text-gray-600 dark:text-gray-300">
+                    <label className="block font-semibold mb-2 text-gray-600 dark:text-gray-300">
                       Upload Photos {uploading && '(Uploading...)'}
                     </label>
                     <input
@@ -679,7 +679,7 @@ export default function ManageRoomsPage() {
                 </div>
 
                 {villaImages.length > 0 && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <span className="block text-xs font-semibold text-gray-600 dark:text-gray-300">
                       Photos ({villaImages.length})
                     </span>
@@ -706,21 +706,21 @@ export default function ManageRoomsPage() {
                 )}
 
                 <div>
-                  <label className="block font-semibold mb-1.5 text-gray-600 dark:text-gray-300">
+                  <label className="block font-semibold mb-2 text-gray-600 dark:text-gray-300">
                     Description
                   </label>
                   <textarea
                     rows={2}
                     value={villaDesc}
                     onChange={(e) => setVillaDesc(e.target.value)}
-                    className="neu-input w-full px-3.5 py-2.5 text-sm text-gray-900 dark:text-gray-100"
+                    className="neu-input w-full px-4 py-2.5 text-sm text-gray-900 dark:text-gray-100"
                   />
                 </div>
 
                 {/* OpenFreeMap Location & Coordinates Editor */}
                 <div className="neu-inset p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="font-bold text-gray-900 dark:text-gray-100 uppercase text-xs flex items-center gap-1.5">
+                    <label className="font-medium text-gray-900 dark:text-gray-100 text-xs flex items-center gap-2">
                       <MapPin className="w-3.5 h-3.5 text-emerald-600" />
                       OpenFreeMap Location &amp; Coordinates
                     </label>
@@ -744,7 +744,7 @@ export default function ManageRoomsPage() {
 
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1 text-xs uppercase">
+                      <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1 text-xs">
                         Latitude
                       </label>
                       <input
@@ -756,7 +756,7 @@ export default function ManageRoomsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1 text-xs uppercase">
+                      <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1 text-xs">
                         Longitude
                       </label>
                       <input
@@ -768,7 +768,7 @@ export default function ManageRoomsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1 text-xs uppercase">
+                      <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1 text-xs">
                         Default Zoom
                       </label>
                       <input
@@ -799,7 +799,7 @@ export default function ManageRoomsPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 neu-inset p-4">
                   <div>
-                    <label className="block font-semibold text-gray-600 dark:text-gray-300 uppercase text-xs mb-2">
+                    <label className="block font-semibold text-gray-600 dark:text-gray-300 text-xs mb-2">
                       Booking Types Offered
                     </label>
                     <div className="space-y-2 font-semibold text-gray-900 dark:text-gray-100">
@@ -818,7 +818,7 @@ export default function ManageRoomsPage() {
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-gray-600 dark:text-gray-300 uppercase text-xs mb-1.5">
+                    <label className="block font-semibold text-gray-600 dark:text-gray-300 text-xs mb-2">
                       Included Amenities
                     </label>
                     <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -837,7 +837,7 @@ export default function ManageRoomsPage() {
                         Add
                       </button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 mt-2.5 max-h-[80px] overflow-y-auto p-1">
+                    <div className="flex flex-wrap gap-2 mt-2.5 max-h-[80px] overflow-y-auto p-1">
                       {villaInclusions.map((inc, i) => (
                         <button
                           key={i}
@@ -854,7 +854,7 @@ export default function ManageRoomsPage() {
                 </div>
 
                 <div className="space-y-2 pt-2">
-                  <label className="block font-bold text-gray-900 dark:text-gray-100 uppercase text-xs">
+                  <label className="block font-medium text-gray-900 dark:text-gray-100 text-xs">
                     Packages &amp; Extra Guest Fees
                   </label>
                   <div className="space-y-3 neu-inset p-4">
@@ -871,7 +871,7 @@ export default function ManageRoomsPage() {
                         </span>
                       </label>
                       {pkgCateringActive && (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <span className="text-gray-600 dark:text-gray-300 text-xs">
                             Extra Guest:
                           </span>
@@ -879,7 +879,7 @@ export default function ManageRoomsPage() {
                             type="number"
                             value={pkgCateringRate}
                             onChange={(e) => setPkgCateringRate(Number(e.target.value))}
-                            className="neu-input px-2 py-1 w-20 font-mono font-bold text-center text-emerald-700 dark:text-emerald-400"
+                            className="neu-input px-2 py-1 w-20 font-mono font-medium tabular-nums text-center text-emerald-700 dark:text-emerald-400"
                           />
                           <span className="text-gray-600 dark:text-gray-300 font-mono">₱</span>
                         </div>
@@ -899,7 +899,7 @@ export default function ManageRoomsPage() {
                         </span>
                       </label>
                       {pkgVenueActive && (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <span className="text-gray-600 dark:text-gray-300 text-xs">
                             Extra Guest:
                           </span>
@@ -907,7 +907,7 @@ export default function ManageRoomsPage() {
                             type="number"
                             value={pkgVenueRate}
                             onChange={(e) => setPkgVenueRate(Number(e.target.value))}
-                            className="neu-input px-2 py-1 w-20 font-mono font-bold text-center text-emerald-700 dark:text-emerald-400"
+                            className="neu-input px-2 py-1 w-20 font-mono font-medium tabular-nums text-center text-emerald-700 dark:text-emerald-400"
                           />
                           <span className="text-gray-600 dark:text-gray-300 font-mono">₱</span>
                         </div>
@@ -927,7 +927,7 @@ export default function ManageRoomsPage() {
                         </span>
                       </label>
                       {pkgAccomActive && (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <span className="text-gray-600 dark:text-gray-300 text-xs">
                             Extra Guest:
                           </span>
@@ -935,7 +935,7 @@ export default function ManageRoomsPage() {
                             type="number"
                             value={pkgAccomRate}
                             onChange={(e) => setPkgAccomRate(Number(e.target.value))}
-                            className="neu-input px-2 py-1 w-20 font-mono font-bold text-center text-emerald-700 dark:text-emerald-400"
+                            className="neu-input px-2 py-1 w-20 font-mono font-medium tabular-nums text-center text-emerald-700 dark:text-emerald-400"
                           />
                           <span className="text-gray-600 dark:text-gray-300 font-mono">₱</span>
                         </div>
@@ -946,7 +946,7 @@ export default function ManageRoomsPage() {
 
                 <button
                   type="submit"
-                  className="neu-btn-primary w-full font-bold py-3.5 text-xs"
+                  className="neu-btn-primary w-full font-medium py-3.5 text-xs"
                 >
                   Save Villa, Deposit Rate &amp; Map Location
                 </button>
@@ -957,7 +957,7 @@ export default function ManageRoomsPage() {
               <form onSubmit={saveRateTier} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block font-semibold mb-1.5 text-gray-600 dark:text-gray-300">
+                    <label className="block font-semibold mb-2 text-gray-600 dark:text-gray-300">
                       Included Guests
                     </label>
                     <input
@@ -965,17 +965,17 @@ export default function ManageRoomsPage() {
                       required
                       value={tierBasePax}
                       onChange={(e) => setTierBasePax(Number(e.target.value))}
-                      className="neu-input w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-gray-900 dark:text-gray-100"
+                      className="neu-input w-full px-4 py-2.5 text-sm font-mono font-semibold text-gray-900 dark:text-gray-100"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1.5 text-gray-600 dark:text-gray-300">
+                    <label className="block font-semibold mb-2 text-gray-600 dark:text-gray-300">
                       Time Slot
                     </label>
                     <select
                       value={tierTimeSlot}
                       onChange={(e) => setTierTimeSlot(e.target.value as TimeSlot)}
-                      className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100"
+                      className="neu-input w-full px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100"
                     >
                       <option value="day">Daytime</option>
                       <option value="evening">Evening</option>
@@ -983,20 +983,20 @@ export default function ManageRoomsPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1.5 text-gray-600 dark:text-gray-300">
+                  <label className="block font-semibold mb-2 text-gray-600 dark:text-gray-300">
                     Day Type
                   </label>
                   <select
                     value={tierDayGroup}
                     onChange={(e) => setTierDayGroup(e.target.value as DayGroup)}
-                    className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100"
+                    className="neu-input w-full px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100"
                   >
                     <option value="weekday">Weekday (Mon–Thu)</option>
                     <option value="weekend_holiday">Weekend / Holiday (Fri–Sun)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1.5 text-gray-600 dark:text-gray-300">
+                  <label className="block font-semibold mb-2 text-gray-600 dark:text-gray-300">
                     Package Price (₱)
                   </label>
                   <input
@@ -1004,12 +1004,12 @@ export default function ManageRoomsPage() {
                     required
                     value={tierPrice}
                     onChange={(e) => setTierPrice(Number(e.target.value))}
-                    className="neu-input w-full px-3.5 py-2.5 font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm"
+                    className="neu-input w-full px-4 py-2.5 font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400 text-sm"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="neu-btn-primary w-full font-bold py-3 text-xs"
+                  className="neu-btn-primary w-full font-medium py-3 text-xs"
                 >
                   Save Price Tier
                 </button>

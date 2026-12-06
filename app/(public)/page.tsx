@@ -37,8 +37,8 @@ export default async function HomePage() {
               <MapPin className="w-4 h-4" /> Ma-a, Davao City
             </p>
 
-            <h2 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-tight text-gray-900 dark:text-gray-100 leading-[1.1]">
-              Celebrate and stay in <span className="text-emerald-600">private comfort</span>
+            <h2 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold tracking-tight text-gray-900 dark:text-gray-100 leading-[1.1]">
+              Celebrate and stay in private comfort
             </h2>
 
             <p className="text-base sm:text-lg text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">
@@ -79,7 +79,7 @@ export default async function HomePage() {
               fill
               priority
               sizes="(max-width: 1024px) 60vw, 420px"
-              className="object-cover transition-transform duration-700 group-hover:scale-105"
+              className="object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
             <div className="absolute bottom-4 left-4 right-4 text-white">
@@ -94,7 +94,7 @@ export default async function HomePage() {
               alt="Villa amenities"
               fill
               sizes="(max-width: 1024px) 40vw, 260px"
-              className="object-cover transition-transform duration-700 group-hover:scale-105"
+              className="object-cover"
             />
           </div>
 
@@ -104,7 +104,7 @@ export default async function HomePage() {
               alt="Sandy's Villa Space"
               fill
               sizes="(max-width: 1024px) 40vw, 260px"
-              className="object-cover transition-transform duration-700 group-hover:scale-105"
+              className="object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
             <div className="absolute bottom-3 left-3 right-3 text-white">
@@ -118,7 +118,7 @@ export default async function HomePage() {
       <div id="villas-list" className="space-y-10 scroll-mt-24">
         <div className="max-w-2xl space-y-2">
           <p className="eyebrow">Choose your venue</p>
-          <h3 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+          <h3 className="text-3xl sm:text-4xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">
             Villas and event spaces
           </h3>
           <p className="text-base text-gray-600 dark:text-gray-300">
@@ -148,10 +148,10 @@ export default async function HomePage() {
                     alt={villa.name}
                     fill
                     sizes="(max-width: 768px) 100vw, 540px"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    className="object-cover"
                   />
                   {album.length > 1 && (
-                    <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 bg-black/60 text-white rounded-md backdrop-blur-sm">
+                    <span className="absolute bottom-3 right-3 inline-flex items-center gap-2 text-xs font-medium px-2.5 py-1 bg-black/60 text-white rounded-md backdrop-blur-sm">
                       <Images className="w-3.5 h-3.5" /> {album.length} photos
                     </span>
                   )}
@@ -159,7 +159,7 @@ export default async function HomePage() {
 
                 <div className="pt-5 space-y-3 flex-1">
                   {villa.category_type && villa.category_type.length > 0 && (
-                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                       {villa.category_type.join('  /  ')}
                     </p>
                   )}
@@ -189,7 +189,7 @@ export default async function HomePage() {
 
                 <Link
                   href={`/villas/${villa.id}`}
-                  className="mt-6 inline-flex items-center gap-2 self-start text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:gap-3 transition-all"
+                  className="mt-6 inline-flex items-center gap-2 self-start text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 transition-colors"
                 >
                   View details and book <ArrowRight className="w-4 h-4" />
                 </Link>
@@ -203,7 +203,7 @@ export default async function HomePage() {
       <div className="space-y-6">
         <div className="space-y-2">
           <p className="eyebrow">Find us easily</p>
-          <h3 className="text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+          <h3 className="text-3xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">
             Resort location
           </h3>
         </div>

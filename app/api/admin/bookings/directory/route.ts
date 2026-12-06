@@ -1,10 +1,11 @@
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser } from '@/utils/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatchBookingNotifications } from '@/utils/notifications';
 
 export async function GET() {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     const { data: bookings, error } = await supabase
       .from('bookings')
       .select(`
@@ -89,7 +90,8 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     const body = await req.json();
     const { bookingId, sendReceiptUpdate = true, ...payload } = body;
 
@@ -250,7 +252,8 @@ export async function PUT(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     const { searchParams } = new URL(req.url);
     const bookingId = searchParams.get('bookingId');
 

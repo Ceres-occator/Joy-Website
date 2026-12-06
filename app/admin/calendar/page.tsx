@@ -104,10 +104,10 @@ export default function AdminCalendarPage() {
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
             Schedule
           </p>
-          <h2 className="text-2xl font-extrabold text-gray-900 dark:text-gray-100 sm:text-3xl">
+          <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 sm:text-3xl">
             Booking Calendar
           </h2>
           <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
@@ -128,7 +128,7 @@ export default function AdminCalendarPage() {
             ))}
           </select>
 
-          <div className="neu-inset-sm inline-flex items-center p-1 text-xs font-bold text-gray-900 dark:text-gray-100">
+          <div className="neu-inset-sm inline-flex items-center p-1 text-xs font-medium text-gray-900 dark:text-gray-100">
             <button
               type="button"
               onClick={() => handleMonthNavigation('prev')}
@@ -137,7 +137,7 @@ export default function AdminCalendarPage() {
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-4 min-w-[135px] text-center font-bold text-gray-900 dark:text-gray-100">
+            <span className="px-4 min-w-[135px] text-center font-medium text-gray-900 dark:text-gray-100">
               {MONTH_NAMES[currentMonth - 1]} {currentYear}
             </span>
             <button
@@ -154,7 +154,7 @@ export default function AdminCalendarPage() {
 
       {/* Legend Bar (Readable in both Light & Dark Mode) */}
       <div className="neu-card-sm px-4 py-3 flex flex-wrap items-center gap-6 text-xs font-medium text-gray-900 dark:text-gray-100">
-        <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+        <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
           Status Legend:
         </span>
         <div className="flex items-center gap-2">
@@ -177,7 +177,7 @@ export default function AdminCalendarPage() {
           {WEEKDAYS.map((day) => (
             <div
               key={day}
-              className="py-2 font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider text-xs"
+              className="py-2 font-medium text-gray-600 dark:text-gray-300 text-xs"
             >
               {day}
             </div>
@@ -210,16 +210,16 @@ export default function AdminCalendarPage() {
                   key={dateKey}
                   className="neu-card-sm p-2.5 flex flex-col justify-between items-center min-h-[90px]"
                 >
-                  <span className="font-bold text-gray-900 dark:text-gray-100 text-xs self-start pl-1">
+                  <span className="font-medium text-gray-900 dark:text-gray-100 text-xs self-start pl-1">
                     {dayNum}
                   </span>
-                  <div className="w-full space-y-1.5 mt-2">
+                  <div className="w-full space-y-2 mt-2">
                     <span
                       className={`block text-xs font-semibold px-1.5 py-0.5 rounded text-center border ${
                         isDayBooked
                           ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800/70'
                           : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800/70'
-                      }`}
+}`}
                     >
                       {isDayBooked ? 'Day Booked' : 'Day Open'}
                     </span>
@@ -228,7 +228,7 @@ export default function AdminCalendarPage() {
                         isEveningBooked
                           ? 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/70 dark:text-orange-200 dark:border-orange-800/70'
                           : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800/70'
-                      }`}
+}`}
                     >
                       {isEveningBooked ? 'Night Booked' : 'Night Open'}
                     </span>

@@ -158,6 +158,12 @@ export const RATE_LIMIT_PROFILES = {
     limit: 5,
     windowMs: 60_000,
   },
+  /** Receipt / ID uploads: max 12 files per minute per IP (a booking needs two) */
+  BOOKING_UPLOAD: {
+    namespace: 'api:booking:upload',
+    limit: 12,
+    windowMs: 60_000,
+  },
   /** Guest booking lookup & quote calculation: max 20 requests per minute per IP */
   BOOKING_LOOKUP_AND_QUOTE: {
     namespace: 'api:booking:lookup',

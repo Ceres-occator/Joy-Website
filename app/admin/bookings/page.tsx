@@ -7,8 +7,10 @@ import {
   formatPackageLabel,
   formatStayDates,
   isPastDate,
+  sentenceCase,
 } from '@/utils/formatters';
 import type { BookingRecord, VillaLookup } from '@/types';
+import BookingRef from '@/components/ui/BookingRef';
 import BookingFormModal from '@/components/admin/BookingFormModal';
 import BookingHistoryDrawer from '@/components/admin/BookingHistoryDrawer';
 import WalkInModal from '@/components/admin/WalkInModal';
@@ -203,9 +205,7 @@ export default function AdminVerificationDashboard() {
           receipt_file_path: tx.receipt_file_path,
           summary:
             tx.notes ||
-            `Follow-up payment of ₱${Number(tx.amount || 0).toLocaleString()} via ${(
-              tx.payment_channel || 'manual'
-            ).toUpperCase()}`,
+            `Follow-up payment of ₱${Number(tx.amount || 0).toLocaleString()} via ${sentenceCase(tx.payment_channel || 'manual')}`,
           isProposalTicket: false,
           created_at: tx.created_at,
         }));
@@ -280,7 +280,7 @@ export default function AdminVerificationDashboard() {
           action === 'approved'
             ? 'approved and applied to booking balance'
             : 'declined'
-        }!`
+        }`
       );
       reloadActiveDataset();
     } catch (err) {
@@ -428,7 +428,7 @@ export default function AdminVerificationDashboard() {
         }),
       });
       if (res.ok) {
-        alert('SMS & Email receipt dispatched to guest!');
+        alert('Receipt sent to the guest by SMS and email');
       } else {
         alert('Could not send notification. Check your Textbee/Resend configuration.');
       }
@@ -477,7 +477,7 @@ export default function AdminVerificationDashboard() {
           if (result.requiresApproval) {
             alert('Changes submitted! They will take effect once approved by the owner.');
           } else {
-            alert('Booking & payment details updated!');
+            alert('Booking and payment details updated');
           }
           reloadActiveDataset();
         }
@@ -544,12 +544,16 @@ export default function AdminVerificationDashboard() {
       return;
     }
 
+    // booking-attachments is private (customer IDs and receipts): open through a short-lived signed link
     const supabase = createClient();
     const normalizedPath = cleanPath.startsWith('/') ? cleanPath.substring(1) : cleanPath;
-    const { data } = supabase.storage
+    supabase.storage
       .from('booking-attachments')
-      .getPublicUrl(normalizedPath);
-    if (data?.publicUrl) setActiveModalImg({ src: data.publicUrl, title });
+      .createSignedUrl(normalizedPath, 15 * 60)
+      .then(({ data, error }) => {
+        if (data?.signedUrl) setActiveModalImg({ src: data.signedUrl, title });
+        else alert(`Could not open this file: ${error?.message || 'unknown error'}`);
+      });
   };
 
   const displayedBookings = activeTab === 'directory' ? processedDirectoryList : bookings;
@@ -558,10 +562,10 @@ export default function AdminVerificationDashboard() {
     <div className="p-2 sm:p-4 w-full max-w-[1500px] mx-auto space-y-6 animate-fadeIn relative font-sans">
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-widest text-emerald-600 font-bold">
+          <p className="text-xs text-emerald-600 font-medium">
             Bookings &amp; Refunds
           </p>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900">Manage Bookings</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold text-slate-900">Manage Bookings</h1>
           <p className="text-xs sm:text-sm text-slate-600">
             Verify manual payments (GCash &amp; Visa), manage catering deadlines, approve booking
             edits, and process refunds.
@@ -572,38 +576,38 @@ export default function AdminVerificationDashboard() {
           <button
             type="button"
             onClick={() => setActiveTab('pending')}
-            className={`px-3.5 py-2 font-bold rounded-xl transition-all cursor-pointer ${
+            className={`px-4 py-2 font-medium rounded-xl transition-colors cursor-pointer ${
               activeTab === 'pending' ? 'neu-btn-primary' : 'text-slate-600 hover:text-slate-900'
-            }`}
+}`}
           >
             Pending Review
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('approved')}
-            className={`px-3.5 py-2 font-bold rounded-xl transition-all cursor-pointer ${
+            className={`px-4 py-2 font-medium rounded-xl transition-colors cursor-pointer ${
               activeTab === 'approved' ? 'neu-btn-primary' : 'text-slate-600 hover:text-slate-900'
-            }`}
+}`}
           >
             Confirmed Stays
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('directory')}
-            className={`px-3.5 py-2 font-bold rounded-xl transition-all cursor-pointer ${
+            className={`px-4 py-2 font-medium rounded-xl transition-colors cursor-pointer ${
               activeTab === 'directory' ? 'neu-btn-primary' : 'text-slate-600 hover:text-slate-900'
-            }`}
+}`}
           >
             All Bookings
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('refunds')}
-            className={`px-3.5 py-2 font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-4 py-2 font-medium rounded-xl transition-colors cursor-pointer flex items-center gap-2 ${
               activeTab === 'refunds'
                 ? 'neu-btn-primary'
                 : 'text-amber-700 hover:text-amber-900'
-            }`}
+}`}
           >
             <RotateCcw className="w-3.5 h-3.5" /> Refunds &amp; Forfeitures
           </button>
@@ -611,11 +615,11 @@ export default function AdminVerificationDashboard() {
           <button
             type="button"
             onClick={() => setActiveTab('approvals')}
-            className={`px-3.5 py-2 font-bold rounded-xl transition-all cursor-pointer ${
+            className={`px-4 py-2 font-medium rounded-xl transition-colors cursor-pointer ${
               activeTab === 'approvals'
                 ? 'bg-purple-600 text-white shadow-md'
                 : 'text-purple-700 hover:text-purple-900'
-            }`}
+}`}
           >
             Change Requests
           </button>
@@ -634,7 +638,7 @@ export default function AdminVerificationDashboard() {
           <button
             type="button"
             onClick={() => setShowWalkInModal(true)}
-            className="w-full md:w-auto text-xs font-bold neu-btn-primary px-5 py-2.5 uppercase tracking-wide"
+            className="w-full md:w-auto text-xs font-medium neu-btn-primary px-5 py-2.5"
           >
             Add Walk-In Booking
           </button>
@@ -644,7 +648,7 @@ export default function AdminVerificationDashboard() {
       {activeTab === 'refunds' && (
         <div className="neu-card-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-4 border-amber-500">
           <div className="text-xs space-y-0.5">
-            <p className="font-black text-slate-900 flex items-center gap-1.5">
+            <p className="font-medium text-slate-900 flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-amber-600" />
               Refunds &amp; Dynamic Forfeiture Management
             </p>
@@ -660,7 +664,7 @@ export default function AdminVerificationDashboard() {
       {activeTab === 'approvals' ? (
         <div className="space-y-4 neu-card p-6 animate-fadeIn">
           <div>
-            <h3 className="text-base font-bold text-slate-900">Pending Change Requests</h3>
+            <h3 className="text-base font-semibold text-slate-900">Pending Change Requests</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Review booking edits and cancellation requests submitted by guests or staff.
             </p>
@@ -677,7 +681,7 @@ export default function AdminVerificationDashboard() {
               {approvalRequests.map((req) => {
                 const isCancellationTicket =
                   req.proposed_changes?.after?.status === 'cancelled_request_pending';
-                const requesterGuestId = req.bookings?.guest_id || 'GUEST';
+                const requesterGuestId = req.bookings?.guest_id || '';
 
                 return (
                   <div
@@ -687,22 +691,20 @@ export default function AdminVerificationDashboard() {
                     <div className="flex-1 w-full space-y-2 text-xs">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded-lg ${
+                          className={`text-xs font-medium px-2.5 py-0.5 rounded-lg ${
                             isCancellationTicket
                               ? 'bg-rose-100 text-rose-800'
                               : 'bg-purple-100 text-purple-800'
-                          }`}
+}`}
                         >
                           {isCancellationTicket ? 'Cancellation Request' : 'Booking Edit'}
                         </span>
-                        <span className="text-xs font-mono font-bold text-slate-600 neu-inset-sm px-2.5 py-0.5">
-                          Code: #{requesterGuestId}
-                        </span>
+                        <BookingRef code={requesterGuestId} />
                       </div>
 
                       {!isCancellationTicket && req.proposed_changes?.after && (
-                        <div className="neu-inset p-3.5 font-mono text-xs text-slate-700 space-y-1 mt-2">
-                          <p className="text-xs font-bold text-slate-500 uppercase">
+                        <div className="neu-inset p-4 font-mono text-xs text-slate-700 space-y-1 mt-2">
+                          <p className="text-xs font-medium text-slate-500">
                             Requested Details:
                           </p>
                           <p>
@@ -740,7 +742,7 @@ export default function AdminVerificationDashboard() {
                       )}
                     </div>
 
-                    <div className="flex xl:flex-col gap-2.5 w-full xl:w-auto font-bold text-xs shrink-0">
+                    <div className="flex xl:flex-col gap-2.5 w-full xl:w-auto font-medium text-xs shrink-0">
                       <button
                         type="button"
                         disabled={processingId !== null}
@@ -770,7 +772,7 @@ export default function AdminVerificationDashboard() {
         <div className="neu-card p-2 overflow-hidden animate-fadeIn">
           <div className="max-h-[72vh] overflow-y-auto overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-700 min-w-[1200px] border-collapse">
-              <thead className="text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-300/60">
+              <thead className="text-xs font-medium text-slate-500 border-b border-slate-300/60">
                 <tr>
                   <th className="p-4 w-[230px]">Guest</th>
                   <th className="p-4 w-[340px]">Stay &amp; Catering Rules</th>
@@ -801,13 +803,15 @@ export default function AdminVerificationDashboard() {
                     return (
                       <tr key={booking.id} className="hover:bg-white/30 transition-colors">
                         <td className="p-4">
-                          <div className="font-bold text-slate-900 text-base">
+                          <div className="font-medium text-slate-900 text-base">
                             {booking.customer_name}
                           </div>
                           <div className="flex flex-wrap items-center gap-2 mt-1 font-mono text-xs text-slate-600">
-                            <span className="neu-inset-sm px-2 py-0.5 text-slate-800">
-                              #{booking.guest_id || 'GUEST'}
-                            </span>
+                            {booking.guest_id ? (
+                              <BookingRef code={booking.guest_id} />
+                            ) : (
+                              <span className="font-sans text-slate-500">Walk-in</span>
+                            )}
                             <span>•</span>
                             <span>{booking.customer_phone}</span>
                           </div>
@@ -819,20 +823,20 @@ export default function AdminVerificationDashboard() {
                         </td>
 
                         <td className="p-4">
-                          <div className="neu-inset p-3.5 space-y-2 text-slate-700">
+                          <div className="neu-inset p-4 space-y-2 text-slate-700">
                             <div className="flex items-center justify-between border-b border-slate-300/60 pb-1.5">
-                              <span className="font-bold text-slate-900 text-sm">{villaName}</span>
-                              <span className="text-xs uppercase font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
+                              <span className="font-medium text-slate-900 text-sm">{villaName}</span>
+                              <span className="text-xs font-medium px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
                                 {formatPackageLabel(booking.package_option)}
                               </span>
                             </div>
 
                             <div className="space-y-1 text-xs font-medium">
-                              <div className="flex items-center gap-1.5 text-slate-800">
+                              <div className="flex items-center gap-2 text-slate-800">
                                 <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                                 <span>
                                   {booking.package_option === 'accommodation_only' ? (
-                                    <span className="font-bold text-slate-900">
+                                    <span className="font-medium text-slate-900">
                                       {formatStayDates(
                                         booking.event_date,
                                         booking.end_date,
@@ -848,7 +852,7 @@ export default function AdminVerificationDashboard() {
                                 </span>
                               </div>
 
-                              <div className="flex items-center gap-1.5 text-slate-800">
+                              <div className="flex items-center gap-2 text-slate-800">
                                 <Users className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                                 <span>
                                   Guests: <strong>{booking.pax_count}</strong>
@@ -857,7 +861,7 @@ export default function AdminVerificationDashboard() {
 
                               {(booking.include_overnight === true ||
                                 String(booking.include_overnight) === 'true') && (
-                                <div className="flex items-center gap-1.5 text-indigo-900 bg-indigo-100/80 p-1.5 rounded-lg text-xs font-bold mt-1">
+                                <div className="flex items-center gap-2 text-indigo-900 bg-indigo-100/80 p-1.5 rounded-lg text-xs font-medium mt-1">
                                   <Moon className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                                   <span>
                                     Includes Overnight Stay (
@@ -868,21 +872,19 @@ export default function AdminVerificationDashboard() {
 
                               {booking.package_option === 'with_catering' && (
                                 <div
-                                  className={`flex items-center justify-between gap-2 p-1.5 rounded-lg text-xs font-bold mt-1.5 ${
+                                  className={`flex items-center justify-between gap-2 p-1.5 rounded-lg text-xs font-medium mt-2 ${
                                     booking.catering_status === 'paid'
                                       ? 'bg-emerald-100 text-emerald-800'
                                       : booking.catering_status === 'flagged' ||
                                           booking.catering_status === 'cancelled'
                                         ? 'bg-rose-100 text-rose-800'
                                         : 'bg-amber-100 text-amber-800'
-                                  }`}
+}`}
                                 >
                                   <span className="flex items-center gap-1">
                                     <AlertTriangle className="w-3 h-3 shrink-0" />
                                     Catering:{' '}
-                                    {(booking.catering_status || 'pending_payment')
-                                      .replace(/_/g, ' ')
-                                      .toUpperCase()}
+                                    {sentenceCase(booking.catering_status || 'pending_payment').toLowerCase()}
                                   </span>
                                   {booking.catering_deadline_date && (
                                     <span>Due: {booking.catering_deadline_date}</span>
@@ -893,25 +895,25 @@ export default function AdminVerificationDashboard() {
                           </div>
                         </td>
 
-                        <td className="p-4 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                        <td className="p-4 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`text-xs font-black uppercase px-2 py-0.5 rounded-md inline-flex items-center gap-1 ${
+                              className={`text-xs font-medium px-2 py-0.5 rounded-md inline-flex items-center gap-1 ${
                                 gateway === 'cash'
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : 'bg-amber-100 text-amber-800'
-                              }`}
+}`}
                             >
                               <CreditCard className="w-3 h-3" />
                               {gateway === 'cash' ? 'Walk-In Cash' : 'Manual'}
                             </span>
                             {booking.payment_channel && (
-                              <span className="text-xs uppercase font-bold neu-inset-sm px-2 py-0.5 text-slate-600">
+                              <span className="text-xs font-medium neu-inset-sm px-2 py-0.5 text-slate-600">
                                 {booking.payment_channel}
                               </span>
                             )}
                           </div>
-                          <div className="font-mono font-bold text-emerald-700 neu-inset-sm px-2.5 py-1 w-fit">
+                          <div className="font-mono font-medium tabular-nums text-emerald-700 neu-inset-sm px-2.5 py-1 w-fit">
                             #{booking.reference_number}
                           </div>
                           <div className="text-xs text-slate-500">
@@ -922,7 +924,7 @@ export default function AdminVerificationDashboard() {
                           </div>
                         </td>
 
-                        <td className="p-4 space-y-1.5 whitespace-nowrap font-bold">
+                        <td className="p-4 space-y-2 whitespace-nowrap font-medium">
                           {booking.receipt_file_path &&
                           !booking.receipt_file_path.includes('null') ? (
                             <button
@@ -938,7 +940,7 @@ export default function AdminVerificationDashboard() {
                               View Receipt
                             </button>
                           ) : (
-                            <span className="block text-slate-400 font-normal italic">
+                            <span className="block text-slate-400 font-normal">
                               No receipt
                             </span>
                           )}
@@ -956,37 +958,37 @@ export default function AdminVerificationDashboard() {
                               View ID
                             </button>
                           ) : (
-                            <span className="block text-slate-400 font-normal italic">No ID</span>
+                            <span className="block text-slate-400 font-normal">No ID</span>
                           )}
                         </td>
 
                         <td className="p-4">
                           {activeTab === 'refunds' ? (
-                            <div className="neu-inset p-3 space-y-1.5 text-center max-w-xs mx-auto">
+                            <div className="neu-inset p-3 space-y-2 text-center max-w-xs mx-auto">
                               <div className="flex items-center justify-between text-xs">
                                 <span className="text-slate-500">Paid:</span>
-                                <span className="font-mono font-bold text-emerald-700">
+                                <span className="font-mono font-medium tabular-nums text-emerald-700">
                                   {formatCurrency(booking.amount_paid)}
                                 </span>
                               </div>
                               <div className="flex items-center justify-between text-xs">
                                 <span className="text-slate-500">Refund:</span>
-                                <span className="font-mono font-bold text-slate-900">
+                                <span className="font-mono font-medium tabular-nums text-slate-900">
                                   {formatCurrency(booking.refund_amount || 0)}
                                 </span>
                               </div>
                               <span
-                                className={`block text-xs font-black uppercase px-2 py-1 rounded-lg ${
+                                className={`block text-xs font-medium px-2 py-1 rounded-lg ${
                                   booking.is_forfeited || booking.refund_status === 'forfeited'
                                     ? 'bg-rose-100 text-rose-800'
                                     : booking.refund_status === 'refunded'
                                       ? 'bg-emerald-100 text-emerald-800'
                                       : 'bg-amber-100 text-amber-800'
-                                }`}
+}`}
                               >
                                 {booking.is_forfeited || booking.refund_status === 'forfeited'
                                   ? 'Forfeited (No Refund)'
-                                  : `Refund: ${(booking.refund_status || 'requested').toUpperCase()}`}
+                                  : `Refund ${sentenceCase(booking.refund_status || 'requested').toLowerCase()}`}
                               </span>
                               {booking.forfeiture_reason && (
                                 <p className="text-xs text-slate-500 leading-tight text-left pt-1">
@@ -997,22 +999,35 @@ export default function AdminVerificationDashboard() {
                           ) : (
                             <div className="flex items-center justify-center gap-4 text-center font-mono text-xs max-w-xs mx-auto neu-inset p-3">
                               <div>
-                                <p className="text-xs uppercase font-bold text-emerald-700">
+                                <p className="text-xs font-medium text-emerald-700">
                                   Paid
                                 </p>
-                                <p className="font-black text-emerald-600 text-sm">
+                                <p className="font-medium text-emerald-600 text-sm">
                                   {formatCurrency(booking.amount_paid)}
                                 </p>
                               </div>
                               <div className="border-l h-6 border-slate-300" />
                               <div>
-                                <p className="text-xs uppercase font-bold text-amber-700">
+                                <p className="text-xs font-medium text-amber-700">
                                   Balance
                                 </p>
-                                <p className="font-black text-amber-600 text-sm">
+                                <p className="font-medium text-amber-600 text-sm">
                                   {formatCurrency(booking.remaining_balance)}
                                 </p>
                               </div>
+                              {Number(booking.pending_payment_amount || 0) > 0 && (
+                                <>
+                                  <div className="border-l h-6 border-slate-300" />
+                                  <div title="Submitted by the customer, not yet verified. Check it against GCash / the bank before approving.">
+                                    <p className="text-xs font-medium text-sky-700">
+                                      To verify
+                                    </p>
+                                    <p className="font-medium text-sky-600 text-sm">
+                                      {formatCurrency(Number(booking.pending_payment_amount))}
+                                    </p>
+                                  </div>
+                                </>
+                              )}
                             </div>
                           )}
                         </td>
@@ -1030,7 +1045,7 @@ export default function AdminVerificationDashboard() {
                                       onClick={() =>
                                         handleRefundAction(booking, 'process_refund')
                                       }
-                                      className="neu-btn-primary px-3 py-1.5 font-bold text-xs"
+                                      className="neu-btn-primary px-3 py-1.5 font-medium text-xs"
                                     >
                                       Mark Refunded
                                     </button>
@@ -1043,7 +1058,7 @@ export default function AdminVerificationDashboard() {
                                       onClick={() =>
                                         handleRefundAction(booking, 'force_forfeit')
                                       }
-                                      className="neu-btn px-3 py-1.5 font-bold text-rose-600 text-xs"
+                                      className="neu-btn px-3 py-1.5 font-medium text-rose-600 text-xs"
                                     >
                                       Forfeit Deposit
                                     </button>
@@ -1051,7 +1066,7 @@ export default function AdminVerificationDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => openEditContextModal(booking)}
-                                  className="neu-btn px-3 py-1.5 font-bold text-slate-700 text-xs"
+                                  className="neu-btn px-3 py-1.5 font-medium text-slate-700 text-xs"
                                 >
                                   Edit
                                 </button>
@@ -1061,14 +1076,14 @@ export default function AdminVerificationDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => openEditContextModal(booking)}
-                                  className="neu-btn px-3.5 py-1.5 font-bold text-slate-700"
+                                  className="neu-btn px-4 py-1.5 font-medium text-slate-700"
                                 >
                                   Edit
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handlePurgeRecord(booking.id)}
-                                  className="neu-btn px-3.5 py-1.5 font-bold text-rose-600"
+                                  className="neu-btn px-4 py-1.5 font-medium text-rose-600"
                                 >
                                   Delete
                                 </button>
@@ -1078,7 +1093,7 @@ export default function AdminVerificationDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => openEditContextModal(booking)}
-                                  className="neu-btn px-3 py-1.5 font-bold text-slate-700"
+                                  className="neu-btn px-3 py-1.5 font-medium text-slate-700"
                                 >
                                   Edit
                                 </button>
@@ -1086,7 +1101,7 @@ export default function AdminVerificationDashboard() {
                                   type="button"
                                   disabled={processingId !== null}
                                   onClick={() => handleAction(booking.id, 'reject')}
-                                  className="neu-btn px-3.5 py-1.5 text-rose-600 font-bold"
+                                  className="neu-btn px-4 py-1.5 text-rose-600 font-medium"
                                 >
                                   Decline
                                 </button>
@@ -1094,7 +1109,7 @@ export default function AdminVerificationDashboard() {
                                   type="button"
                                   disabled={processingId !== null}
                                   onClick={() => handleAction(booking.id, 'approve')}
-                                  className="neu-btn-primary px-4 py-1.5 font-bold"
+                                  className="neu-btn-primary px-4 py-1.5 font-medium"
                                 >
                                   Approve
                                 </button>
@@ -1104,7 +1119,7 @@ export default function AdminVerificationDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => openEditContextModal(booking)}
-                                  className="neu-btn px-3 py-1.5 font-bold text-slate-700"
+                                  className="neu-btn px-3 py-1.5 font-medium text-slate-700"
                                 >
                                   Edit
                                 </button>
@@ -1112,9 +1127,9 @@ export default function AdminVerificationDashboard() {
                                   type="button"
                                   disabled={processingId !== null}
                                   onClick={() => handleAction(booking.id, 'complete')}
-                                  className={`px-4 py-1.5 font-bold ${
+                                  className={`px-4 py-1.5 font-medium ${
                                     past ? 'neu-btn-primary' : 'neu-btn text-slate-700'
-                                  }`}
+}`}
                                 >
                                   {processingId === booking.id ? 'Saving...' : 'Mark Completed'}
                                 </button>
@@ -1124,7 +1139,7 @@ export default function AdminVerificationDashboard() {
                           <button
                             type="button"
                             onClick={() => handleOpenHistoryLog(booking)}
-                            className="text-xs font-bold text-slate-500 hover:text-emerald-600 block ml-auto underline cursor-pointer"
+                            className="text-xs font-medium text-slate-500 hover:text-emerald-600 block ml-auto underline cursor-pointer"
                           >
                             View History
                           </button>
@@ -1214,11 +1229,11 @@ export default function AdminVerificationDashboard() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-300/60 pb-3 px-1">
-              <h3 className="font-bold text-slate-900 text-sm">{activeModalImg.title}</h3>
+              <h3 className="font-semibold text-slate-900 text-sm">{activeModalImg.title}</h3>
               <button
                 type="button"
                 onClick={() => setActiveModalImg(null)}
-                className="neu-btn px-2.5 h-8 flex items-center justify-center text-slate-600 font-bold text-xs"
+                className="neu-btn px-2.5 h-8 flex items-center justify-center text-slate-600 font-medium text-xs"
               >
                 Close
               </button>

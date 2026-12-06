@@ -122,7 +122,7 @@ export default function VillaDetailPage() {
               <p className="eyebrow">{villa.category_type.join('  /  ')}</p>
             )}
 
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
               {villa.name}
             </h2>
 
@@ -154,7 +154,7 @@ export default function VillaDetailPage() {
               <ul
                 className={`grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3.5 ${
                   isAmenitiesOpen ? 'grid animate-fadeIn' : 'hidden sm:grid'
-                }`}
+}`}
               >
                 {villa.inclusions.map((inclusion, index) => (
                   <li

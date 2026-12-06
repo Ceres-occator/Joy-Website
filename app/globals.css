@@ -63,9 +63,10 @@ html.dark {
   --radius-3xl: 8px;
   --radius-4xl: 10px;
 
-  /* Lighter weights read as calmer and more modern than the heavy defaults. */
-  --font-weight-extrabold: 650;
-  --font-weight-black: 700;
+  /* Hierarchy comes from size and color; nothing heavier than 600. */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 }
 
 @theme inline {
@@ -85,6 +86,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   line-height: 1.6;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -230,14 +232,78 @@ body {
   outline-offset: 2px;
 }
 
-/* Small uppercase label above section headings. */
+/* Small label above section headings. */
 .eyebrow {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Booking reference, drawn like a torn ticket stub: "Ref ┆ JOY-123456". */
+.booking-ref {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-sm);
+  background: var(--surface-card);
   font-size: 0.75rem;
   line-height: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.booking-ref__label {
+  padding: 4px 8px;
+  color: var(--text-muted);
+  border-right: 1px dashed var(--border-color);
+}
+.booking-ref__code {
+  padding: 4px 8px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 500;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
+}
+.booking-ref--lg {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.booking-ref--lg .booking-ref__label,
+.booking-ref--lg .booking-ref__code {
+  padding: 8px 12px;
+}
+
+/* Payment slip: amount on top, a perforated tear line, the QR and account below. */
+.payment-slip {
+  position: relative;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-lg);
+}
+.payment-slip__tear {
+  position: relative;
+  height: 0;
+  margin: 0 24px;
+  border-top: 1px dashed color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+.payment-slip__tear::before,
+.payment-slip__tear::after {
+  content: '';
+  position: absolute;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-color);
+}
+.payment-slip__tear::before {
+  left: -33px;
+  clip-path: inset(0 0 0 50%);
+}
+.payment-slip__tear::after {
+  right: -33px;
+  clip-path: inset(0 50% 0 0);
 }
 
 /* Thin horizontal rule used instead of nested boxes. */

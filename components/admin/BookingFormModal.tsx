@@ -112,7 +112,7 @@ export default function BookingFormModal({
       >
         <div className="flex items-center justify-between border-b border-slate-300/60 pb-3">
           <div>
-            <h3 className="font-bold text-slate-900 text-base">
+            <h3 className="font-semibold text-slate-900 text-base">
               {editId ? 'Edit Booking & Payment Details' : 'Add Manual Booking'}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -125,7 +125,7 @@ export default function BookingFormModal({
                 type="button"
                 disabled={isResendingReceipt}
                 onClick={onResendReceipt}
-                className="neu-btn px-3 py-1.5 text-xs font-bold text-emerald-700 flex items-center gap-1.5"
+                className="neu-btn px-3 py-1.5 text-xs font-medium text-emerald-700 flex items-center gap-2"
               >
                 <Send className="w-3.5 h-3.5" />
                 {isResendingReceipt ? 'Sending...' : 'Send Receipt (SMS/Email)'}
@@ -134,7 +134,7 @@ export default function BookingFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="neu-btn px-2.5 h-8 flex items-center justify-center font-bold text-slate-600"
+              className="neu-btn px-2.5 h-8 flex items-center justify-center font-medium text-slate-600"
             >
               Close
             </button>
@@ -147,11 +147,11 @@ export default function BookingFormModal({
         >
           {!editId && (
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">Villa</label>
+              <label className="block font-medium text-slate-700 mb-2">Villa</label>
               <select
                 value={formVillaId}
                 onChange={(e) => setFormVillaId(e.target.value)}
-                className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold"
+                className="neu-input w-full px-4 py-2.5 text-sm font-semibold"
               >
                 {villasList.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -165,35 +165,35 @@ export default function BookingFormModal({
           {/* Guest Details */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Guest Name</label>
+              <label className="block mb-2 text-slate-700 font-medium">Guest Name</label>
               <input
                 type="text"
                 required
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 placeholder="Full name"
-                className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold"
+                className="neu-input w-full px-4 py-2.5 text-sm font-semibold"
               />
             </div>
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Phone Number</label>
+              <label className="block mb-2 text-slate-700 font-medium">Phone Number</label>
               <input
                 type="text"
                 required
                 value={formPhone}
                 onChange={(e) => setFormPhone(e.target.value)}
                 placeholder="+639171234567"
-                className="neu-input w-full px-3.5 py-2.5 text-sm font-mono font-semibold"
+                className="neu-input w-full px-4 py-2.5 text-sm font-mono font-semibold"
               />
             </div>
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Email (Optional)</label>
+              <label className="block mb-2 text-slate-700 font-medium">Email (Optional)</label>
               <input
                 type="email"
                 value={formEmail}
                 onChange={(e) => setFormEmail?.(e.target.value)}
                 placeholder="guest@example.com"
-                className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold"
+                className="neu-input w-full px-4 py-2.5 text-sm font-semibold"
               />
             </div>
           </div>
@@ -201,7 +201,7 @@ export default function BookingFormModal({
           {/* Stay Schedule & Package */}
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Date</label>
+              <label className="block mb-2 text-slate-700 font-medium">Date</label>
               <input
                 type="date"
                 required
@@ -211,7 +211,7 @@ export default function BookingFormModal({
               />
             </div>
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Time Slot</label>
+              <label className="block mb-2 text-slate-700 font-medium">Time Slot</label>
               <select
                 value={formSlot}
                 onChange={(e) => setFormSlot(e.target.value)}
@@ -222,7 +222,7 @@ export default function BookingFormModal({
               </select>
             </div>
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Package</label>
+              <label className="block mb-2 text-slate-700 font-medium">Package</label>
               <select
                 value={formPkg}
                 onChange={(e) => setFormPkg(e.target.value)}
@@ -234,7 +234,7 @@ export default function BookingFormModal({
               </select>
             </div>
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Guests</label>
+              <label className="block mb-2 text-slate-700 font-medium">Guests</label>
               <input
                 type="number"
                 required
@@ -249,23 +249,23 @@ export default function BookingFormModal({
 
           {/* Payment Record & Gateway Details */}
           <div className="border-t border-slate-300/60 pt-4 space-y-3.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+            <p className="text-xs font-medium text-emerald-700">
               Payment Transaction Record
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
               <div>
-                <label className="block mb-1 text-slate-700 font-bold">Payment Gateway</label>
+                <label className="block mb-1 text-slate-700 font-medium">Payment Gateway</label>
                 <select
                   value={formGateway === 'paymongo' ? 'manual' : formGateway}
                   onChange={(e) => setFormGateway?.(e.target.value)}
-                  className="neu-input w-full px-3 py-2 text-xs font-bold"
+                  className="neu-input w-full px-3 py-2 text-xs font-medium"
                 >
                   <option value="manual">Manual Transfer (GCash / Visa)</option>
                   <option value="cash">Walk-In Cash</option>
                 </select>
               </div>
               <div>
-                <label className="block mb-1 text-slate-700 font-bold">Channel / Method</label>
+                <label className="block mb-1 text-slate-700 font-medium">Channel / Method</label>
                 <select
                   value={formChannel || 'gcash'}
                   onChange={(e) => setFormChannel?.(e.target.value)}
@@ -277,7 +277,7 @@ export default function BookingFormModal({
                 </select>
               </div>
               <div>
-                <label className="block mb-1 text-slate-700 font-bold">Sender / Account</label>
+                <label className="block mb-1 text-slate-700 font-medium">Sender / Account</label>
                 <input
                   type="text"
                   value={formAccName}
@@ -287,20 +287,20 @@ export default function BookingFormModal({
                 />
               </div>
               <div>
-                <label className="block mb-1 text-slate-700 font-bold">Reference #</label>
+                <label className="block mb-1 text-slate-700 font-medium">Reference #</label>
                 <input
                   type="text"
                   value={formRefNum}
                   onChange={(e) => setFormRefNum?.(e.target.value)}
                   placeholder="Reference number"
-                  className="neu-input w-full px-3 py-2 text-xs font-mono font-bold"
+                  className="neu-input w-full px-3 py-2 text-xs font-mono font-medium tabular-nums"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block mb-1.5 text-slate-700 font-bold">Total Price (₱)</label>
+                <label className="block mb-2 text-slate-700 font-medium">Total Price (₱)</label>
                 <input
                   type="number"
                   required
@@ -308,11 +308,11 @@ export default function BookingFormModal({
                   value={formTotal === 0 ? '' : formTotal}
                   placeholder="0"
                   onChange={(e) => setFormTotal(Number(e.target.value) || 0)}
-                  className="neu-input w-full px-3.5 py-2.5 text-sm font-mono font-bold text-slate-900"
+                  className="neu-input w-full px-4 py-2.5 text-sm font-mono font-medium tabular-nums text-slate-900"
                 />
               </div>
               <div>
-                <label className="block mb-1.5 text-slate-700 font-bold">Amount Paid (₱)</label>
+                <label className="block mb-2 text-slate-700 font-medium">Amount Paid (₱)</label>
                 <input
                   type="number"
                   required
@@ -320,12 +320,12 @@ export default function BookingFormModal({
                   value={formPaid === 0 ? '' : formPaid}
                   placeholder="0"
                   onChange={(e) => setFormPaid(Number(e.target.value) || 0)}
-                  className="neu-input w-full px-3.5 py-2.5 text-sm font-mono font-bold text-emerald-700"
+                  className="neu-input w-full px-4 py-2.5 text-sm font-mono font-medium tabular-nums text-emerald-700"
                 />
               </div>
             </div>
 
-            <div className="neu-inset p-3.5 flex justify-between font-mono text-xs font-bold text-amber-800">
+            <div className="neu-inset p-4 flex justify-between font-mono text-xs font-medium tabular-nums text-amber-800">
               <span>Remaining Balance:</span>
               <span>{formatCurrency(remainingBalance)}</span>
             </div>
@@ -334,11 +334,11 @@ export default function BookingFormModal({
           {/* Status, Catering Deadline & Refund Controls */}
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5 border-t border-slate-300/60 pt-4">
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Booking Status</label>
+              <label className="block mb-2 text-slate-700 font-medium">Booking Status</label>
               <select
                 value={formStatus}
                 onChange={(e) => setFormStatus(e.target.value)}
-                className="neu-input w-full px-3 py-2.5 text-xs font-bold text-slate-900"
+                className="neu-input w-full px-3 py-2.5 text-xs font-medium text-slate-900"
               >
                 <option value="pending_verification">Needs Review</option>
                 <option value="confirmed">Confirmed</option>
@@ -349,11 +349,11 @@ export default function BookingFormModal({
             </div>
 
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Catering Status</label>
+              <label className="block mb-2 text-slate-700 font-medium">Catering Status</label>
               <select
                 value={formCateringStatus}
                 onChange={(e) => setFormCateringStatus?.(e.target.value)}
-                className="neu-input w-full px-3 py-2.5 text-xs font-bold"
+                className="neu-input w-full px-3 py-2.5 text-xs font-medium"
               >
                 <option value="not_applicable">N/A</option>
                 <option value="pending_payment">Pending Catering Fee</option>
@@ -364,11 +364,11 @@ export default function BookingFormModal({
             </div>
 
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Refund Status</label>
+              <label className="block mb-2 text-slate-700 font-medium">Refund Status</label>
               <select
                 value={formRefundStatus}
                 onChange={(e) => setFormRefundStatus?.(e.target.value)}
-                className="neu-input w-full px-3 py-2.5 text-xs font-bold"
+                className="neu-input w-full px-3 py-2.5 text-xs font-medium"
               >
                 <option value="none">No Refund</option>
                 <option value="requested">Refund Requested</option>
@@ -380,14 +380,14 @@ export default function BookingFormModal({
             </div>
 
             <div>
-              <label className="block mb-1.5 text-slate-700 font-bold">Refund Amount (₱)</label>
+              <label className="block mb-2 text-slate-700 font-medium">Refund Amount (₱)</label>
               <input
                 type="number"
                 min={0}
                 value={formRefundAmount === 0 ? '' : formRefundAmount}
                 placeholder="0"
                 onChange={(e) => setFormRefundAmount?.(Number(e.target.value) || 0)}
-                className="neu-input w-full px-3 py-2.5 text-xs font-mono font-bold text-slate-900"
+                className="neu-input w-full px-3 py-2.5 text-xs font-mono font-medium tabular-nums text-slate-900"
               />
             </div>
           </div>
@@ -395,7 +395,7 @@ export default function BookingFormModal({
           <button
             type="submit"
             disabled={isSaving}
-            className="neu-btn-primary w-full font-bold py-3.5 text-xs"
+            className="neu-btn-primary w-full font-medium py-3.5 text-xs"
           >
             {isSaving ? 'Saving...' : 'Save Booking & Payment Changes'}
           </button>

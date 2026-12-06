@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { createClient, createServiceClient, isAdminSession } from '@/utils/supabase/server';
 import { dispatchBookingNotifications } from '@/utils/notifications';
 import { BookingSchema } from '@/schema/booking';
 import { enforceRateLimit, RATE_LIMIT_PROFILES } from '@/utils/rateLimit';
@@ -53,6 +53,7 @@ export async function POST(request: Request) {
       timeSlot,
       packageOption,
       paymentMode,
+      amountToPay,
       paymentGateway,
       paymentChannel,
       accountName,
@@ -83,12 +84,18 @@ export async function POST(request: Request) {
         ? 'venue_only'
         : 'with_catering';
 
-    const supabase = await createClient();
+    // The visitor's own session is only used to recognise an admin recording a walk-in.
+    // All reads and writes go through the server client (secret key when configured).
+    const authClient = await createClient();
+    const {
+      data: { user: sessionUser },
+    } = await authClient.auth.getUser();
+    const adminUser = sessionUser && (await isAdminSession(authClient)) ? sessionUser : null;
+
+    // Server client for every read and write (falls back to the visitor's session without the secret key)
+    const supabase = await createServiceClient();
 
     // 3. Verify Admin Session if Walk-In Cash Gateway is requested
-    const {
-      data: { user: adminUser },
-    } = await supabase.auth.getUser();
 
     if (paymentGateway === 'cash' && !adminUser) {
       return NextResponse.json(
@@ -174,10 +181,28 @@ export async function POST(request: Request) {
 
     // 6. Compute Authoritative Payment Amounts on the Server
     const resolvedGateway = paymentGateway || 'manual';
-    const resolvedMode = paymentMode === 'full' ? 'full' : 'half';
 
-    let finalAmountPaid =
-      resolvedMode === 'full' ? authoritativeTotal : requiredDepositAmount;
+    if (resolvedGateway === 'paymongo') {
+      return NextResponse.json({ error: 'Online card payments are not available.' }, { status: 400 });
+    }
+
+    // The customer chooses how much to pay now: at least the minimum deposit, at most the total.
+    // Older clients send paymentMode ('half' = minimum deposit, 'full' = total) instead.
+    let finalAmountPaid: number;
+    if (amountToPay !== undefined) {
+      finalAmountPaid = Math.round(Number(amountToPay) * 100) / 100;
+      if (finalAmountPaid < requiredDepositAmount || finalAmountPaid > authoritativeTotal) {
+        return NextResponse.json(
+          {
+            error: `Please pay between ${requiredDepositAmount.toLocaleString('en-PH')} (minimum ${minDepositPercent}% deposit) and ${authoritativeTotal.toLocaleString('en-PH')} (full amount).`,
+            pricing: { totalPrice: authoritativeTotal, minDepositPercent, requiredDepositAmount },
+          },
+          { status: 400 }
+        );
+      }
+    } else {
+      finalAmountPaid = paymentMode === 'full' ? authoritativeTotal : requiredDepositAmount;
+    }
 
     // Only allow custom walk-in amount if authenticated admin explicitly submitted it
     if (
@@ -190,7 +215,15 @@ export async function POST(request: Request) {
       finalAmountPaid = Number(rawBody.amountPaid);
     }
 
+    const resolvedMode = finalAmountPaid >= authoritativeTotal ? 'full' : 'half';
+
+    // Balance after this payment, as the customer sees it (used in their receipt).
     const finalRemainingBalance = Math.max(0, authoritativeTotal - finalAmountPaid);
+
+    // What the booking records as paid: only money an admin has verified. A walk-in cash payment
+    // is taken by the admin in person; a customer's transfer stays pending until an admin approves it.
+    const isVerifiedNow = resolvedGateway === 'cash' && Boolean(adminUser);
+    const verifiedAmountPaid = isVerifiedNow ? finalAmountPaid : 0;
 
     // 7. Catering Deadline & Status Calculation
     const isCatering = normalizedPackage === 'with_catering';
@@ -236,8 +269,8 @@ export async function POST(request: Request) {
       payment_mode: resolvedMode,
       payment_gateway: resolvedGateway,
       payment_channel: paymentChannel || resolvedGateway,
-      amount_paid: finalAmountPaid,
-      remaining_balance: finalRemainingBalance,
+      amount_paid: verifiedAmountPaid,
+      remaining_balance: Math.max(0, authoritativeTotal - verifiedAmountPaid),
       required_deposit_percent: minDepositPercent,
       required_deposit_amount: requiredDepositAmount,
       account_name: accountName || fullName,
@@ -250,99 +283,85 @@ export async function POST(request: Request) {
       status: initialStatus,
     };
 
-    // 8. Persist Booking Atomically via SECURITY DEFINER RPC (with direct INSERT fallback)
-    let createdBooking: any = null;
+    // 8. Save the booking. No `.select()`: without the secret key this runs as the public role,
+    //    which may insert bookings but not read them back, so the id is generated above.
+    let { error: insertError } = await supabase.from('bookings').insert([bookingPayload]);
 
-    const { data: rpcBooking, error: rpcBookingErr } = await supabase.rpc(
-      'create_secure_booking',
-      { p_payload: bookingPayload }
-    );
-
-    if (!rpcBookingErr && rpcBooking) {
-      createdBooking = rpcBooking;
-    } else {
-      // IMPORTANT: Do NOT chain `.select(...)` onto `.insert(...)` for `anon` requests!
-      // In PostgreSQL/PostgREST, `.insert().select()` executes `INSERT ... RETURNING *`,
-      // which requires a `FOR SELECT` RLS policy on `public.bookings`. Since `anon` has
-      // INSERT-only access on `bookings` (to protect other guests' PII), we pre-generate
-      // `id: bookingId` on the server and perform a pure INSERT without RETURNING.
-      let { error: insertError } = await supabase.from('bookings').insert([bookingPayload]);
-
-      if (insertError) {
-        console.warn('Primary booking insert failed, retrying with core columns:', insertError);
-        const corePayload = {
-          id: bookingId,
-          villa_id: villaId,
-          guest_id: guestId,
-          customer_name: fullName,
-          customer_phone: phone,
-          email: email || null,
-          event_date: startDate,
-          end_date: endDate,
-          slot_assignment: normalizedSlot,
-          pax_count: pricing.resolvedPaxCount,
-          package_option: normalizedPackage,
-          include_overnight: Boolean(includeOvernight && normalizedSlot === 'evening'),
-          overnight_pax_count: Boolean(includeOvernight && normalizedSlot === 'evening')
-            ? Number(overnightPaxCount || 0)
-            : 0,
-          total_price: authoritativeTotal,
-          payment_mode: resolvedMode,
-          amount_paid: finalAmountPaid,
-          remaining_balance: finalRemainingBalance,
-          account_name: accountName || fullName,
-          reference_number: resolvedReference,
-          receipt_file_path: receiptFilePath || null,
-          id_file_path: idFilePath || null,
-          status: initialStatus,
-        };
-        const retryRes = await supabase.from('bookings').insert([corePayload]);
-        insertError = retryRes.error;
-      }
-
-      if (insertError) {
-        console.error('Failed to save booking:', insertError);
-        return NextResponse.json(
-          {
-            error: `Could not save your booking (${insertError.message || 'Database policy error'}). Please ensure the latest RLS SQL migration has been executed.`,
-          },
-          { status: 500 }
-        );
-      }
-
-      createdBooking = {
-        ...bookingPayload,
-        created_at: new Date().toISOString(),
-        villas: {
-          name: pricing.villaName,
-          address: pricing.villaAddress,
-        },
+    if (insertError) {
+      console.warn('Primary booking insert failed, retrying with core columns:', insertError);
+      const corePayload = {
+        id: bookingId,
+        villa_id: villaId,
+        guest_id: guestId,
+        customer_name: fullName,
+        customer_phone: phone,
+        email: email || null,
+        event_date: startDate,
+        end_date: endDate,
+        slot_assignment: normalizedSlot,
+        pax_count: pricing.resolvedPaxCount,
+        package_option: normalizedPackage,
+        include_overnight: Boolean(includeOvernight && normalizedSlot === 'evening'),
+        overnight_pax_count: Boolean(includeOvernight && normalizedSlot === 'evening')
+          ? Number(overnightPaxCount || 0)
+          : 0,
+        total_price: authoritativeTotal,
+        payment_mode: resolvedMode,
+        amount_paid: verifiedAmountPaid,
+        remaining_balance: Math.max(0, authoritativeTotal - verifiedAmountPaid),
+        account_name: accountName || fullName,
+        reference_number: resolvedReference,
+        receipt_file_path: receiptFilePath || null,
+        id_file_path: idFilePath || null,
+        status: initialStatus,
       };
+      const retryRes = await supabase.from('bookings').insert([corePayload]);
+      insertError = retryRes.error;
+    }
 
-      if (resolvedGateway === 'manual' || resolvedGateway === 'cash') {
-        await supabase.from('payment_transactions').insert([
-          {
-            booking_id: createdBooking.id,
-            phase: resolvedMode === 'full' ? 'full_payment' : 'downpayment',
-            payment_gateway: resolvedGateway,
-            payment_channel: paymentChannel || resolvedGateway,
-            amount: finalAmountPaid,
-            status: resolvedGateway === 'cash' && adminUser ? 'paid' : 'pending',
-            account_name: accountName || fullName,
-            reference_number: bookingPayload.reference_number,
-            receipt_file_path: receiptFilePath || null,
-            notes:
-              resolvedGateway === 'cash'
-                ? `Walk-in cash payment collected by admin${specialRequests ? ` (${specialRequests})` : ''}`
-                : `Initial manual transfer submitted by customer${specialRequests ? ` (${specialRequests})` : ''}`,
-          },
-        ]);
-      }
+    if (insertError) {
+      console.error('Failed to save booking:', insertError);
+      return NextResponse.json(
+        { error: 'Could not save your booking. Please try again or contact us.' },
+        { status: 500 }
+      );
+    }
+
+    const createdBooking: any = {
+      ...bookingPayload,
+      created_at: new Date().toISOString(),
+      villas: {
+        name: pricing.villaName,
+        address: pricing.villaAddress,
+      },
+    };
+
+    // The payment itself: pending until an admin checks it against GCash / the bank.
+    const { error: txError } = await supabase.from('payment_transactions').insert([
+      {
+        booking_id: bookingId,
+        phase: resolvedMode === 'full' ? 'full_payment' : 'downpayment',
+        payment_gateway: resolvedGateway,
+        payment_channel: paymentChannel || resolvedGateway,
+        amount: finalAmountPaid,
+        status: isVerifiedNow ? 'paid' : 'pending',
+        account_name: accountName || fullName,
+        reference_number: bookingPayload.reference_number,
+        receipt_file_path: receiptFilePath || null,
+        notes:
+          resolvedGateway === 'cash'
+            ? `Walk-in cash payment collected by admin${specialRequests ? ` (${specialRequests})` : ''}`
+            : `Initial manual transfer submitted by customer${specialRequests ? ` (${specialRequests})` : ''}`,
+      },
+    ]);
+    if (txError) {
+      // The booking exists; the admin can still verify it from the receipt on the booking itself.
+      console.error('Failed to record initial payment:', txError);
     }
 
     // 9. Dispatch SMS (Textbee) + Email (Resend) notifications for Manual & Cash bookings
     // (PayMongo online bookings send their receipt upon verified webhook completion)
-    if (resolvedGateway !== 'paymongo') {
+    {
       await dispatchBookingNotifications({
         bookingId: createdBooking.id,
         guestId: createdBooking.guest_id,
@@ -385,7 +404,8 @@ export async function POST(request: Request) {
           totalPrice: authoritativeTotal,
           minDepositPercent,
           requiredDepositAmount,
-          amountPaid: finalAmountPaid,
+          amountSubmitted: finalAmountPaid,
+          amountPaid: verifiedAmountPaid,
           remainingBalance: finalRemainingBalance,
         },
       },

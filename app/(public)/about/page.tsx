@@ -26,7 +26,7 @@ export default function AboutPage() {
       <div className="grid gap-12 md:grid-cols-2 items-start">
         <div className="space-y-5">
           <p className="eyebrow">About us</p>
-          <h2 className="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-gray-100 leading-tight">
+          <h2 className="text-4xl sm:text-5xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 leading-tight">
             Our <span className="text-emerald-600">story</span>
           </h2>
           <p className="text-base sm:text-lg text-gray-600 dark:text-gray-300 leading-relaxed">
@@ -62,7 +62,7 @@ export default function AboutPage() {
       <div className="space-y-10">
         <div className="space-y-2">
           <p className="eyebrow">Why guests choose us</p>
-          <h3 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+          <h3 className="text-3xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
             What you can expect
           </h3>
         </div>
@@ -70,7 +70,7 @@ export default function AboutPage() {
         <div className="grid gap-10 sm:grid-cols-3">
           {highlights.map((item) => (
             <div key={item.title} className="space-y-3 border-t-2 border-emerald-600 pt-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                 {item.badge}
               </p>
               <h4 className="text-xl font-semibold text-gray-900 dark:text-gray-100">

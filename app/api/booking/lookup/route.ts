@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createClient } from '@/utils/supabase/server';
+import { createServiceClient } from '@/utils/supabase/server';
 import {
   GuestLookupSchema,
   NO_HTML_REGEX,
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid JSON request payload.' }, { status: 400 });
     }
 
-    const supabase = await createClient();
+    const supabase = await createServiceClient();
     const action = rawBody.action || 'lookup';
 
     // 1. Guest Change Request (Requires matching UUID + guest_id token; queued for Admin Approval)
@@ -316,6 +316,19 @@ export async function POST(req: NextRequest) {
         );
       }
       const data = parsed.data;
+
+      // The booking must match the guest code, and a top-up can't exceed what is still owed
+      const targetBooking = await fetchVerifiedBooking(supabase, data.bookingId, data.guestId);
+      if (!targetBooking || targetBooking.id !== data.bookingId) {
+        return NextResponse.json({ error: 'Booking not found.' }, { status: 404 });
+      }
+      const owed = Number(targetBooking.remaining_balance ?? 0);
+      if (Number(data.amount) > owed) {
+        return NextResponse.json(
+          { error: `The remaining balance is ${owed.toLocaleString('en-PH')}. Please enter that amount or less.` },
+          { status: 400 }
+        );
+      }
 
       const { data: ok, error: rpcErr } = await supabase.rpc(
         'submit_guest_manual_installment',

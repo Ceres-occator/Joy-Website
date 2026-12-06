@@ -14,8 +14,10 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import { getAttachmentUrl, uploadBookingAttachment } from '@/utils/attachments';
 import { formatCurrency, formatStatusLabel, formatPackageLabel } from '@/utils/formatters';
 import type { PaymentSetting, SystemSettings } from '@/types';
+import BookingRef from '@/components/ui/BookingRef';
 import FloatingInput from '@/components/ui/FloatingInput';
 import PhoneInput from '@/components/ui/PhoneInput';
 import { SkeletonBox } from '@/components/ui/Skeleton';
@@ -215,16 +217,13 @@ function GuestPortalContent() {
           fetch('/api/system-settings'),
         ]);
 
-        const mapped = (gates || []).map((gate) => {
-          let fullUrl: string | null = null;
-          if (gate.qr_file_path) {
-            const { data: res } = supabase.storage
-              .from('booking-attachments')
-              .getPublicUrl(gate.qr_file_path);
-            fullUrl = res?.publicUrl || null;
-          }
-          return { ...gate, qrUrl: fullUrl };
-        });
+        // booking-attachments is private; QR codes open through short-lived signed links
+        const mapped = await Promise.all(
+          (gates || []).map(async (gate) => ({
+            ...gate,
+            qrUrl: gate.qr_file_path ? await getAttachmentUrl(supabase, gate.qr_file_path) : null,
+          }))
+        );
 
         const merged = mergeManualGateways(mapped);
         setLiveGateways(merged);
@@ -323,8 +322,6 @@ function GuestPortalContent() {
     setUploading(true);
     setPortalNotice(null);
     const file = fileInput.files[0];
-    const fileExt = file.name.split('.').pop();
-    const filePath = `receipts/installment-${booking.id}-${Date.now().toString().slice(-4)}.${fileExt}`;
 
     const resolvedChannelLabel = activeGateway?.provider_name?.toLowerCase().includes('gcash')
       ? 'gcash'
@@ -333,11 +330,7 @@ function GuestPortalContent() {
       : selectedChannel;
 
     try {
-      const { error: uploadError } = await supabase.storage
-        .from('booking-attachments')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
+      const filePath = await uploadBookingAttachment(file, 'receipt');
 
       const res = await fetch('/api/booking/lookup', {
         method: 'POST',
@@ -363,8 +356,8 @@ function GuestPortalContent() {
       fileInput.value = '';
       setPortalNotice(
         `Your follow-up payment of ${formatCurrency(amt)} via ${
-          activeGateway?.provider_name || resolvedChannelLabel.toUpperCase()
-        } has been submitted! It will reflect on your balance once approved by the Admin.`
+          activeGateway?.provider_name || resolvedChannelLabel
+        } was sent. It will show in your balance once our team confirms it.`
       );
       alert(
         'Follow-up payment submitted! Your balance will be updated once our team verifies and approves your receipt.'
@@ -391,9 +384,9 @@ function GuestPortalContent() {
 
     const isForfeitedNow = differenceInDays <= forfeitureDays;
     const policyNote = isForfeitedNow
-      ? `FORFEITURE WARNING: Your booking is in ${differenceInDays} day(s), which is within our ${forfeitureDays}-day forfeiture window. Cancelling now will FORFEIT your payment (${formatCurrency(
+      ? `Your booking is in ${differenceInDays} day(s), inside the ${forfeitureDays}-day forfeiture window. If you cancel now, the ${formatCurrency(
           booking.amount_paid
-        )}) with NO refund allowed.\n\n`
+        )} you paid is forfeited and cannot be refunded.\n\n`
       : `Your stay is in ${differenceInDays} days (outside the ${forfeitureDays}-day forfeiture window).\n\n`;
 
     if (
@@ -437,21 +430,18 @@ function GuestPortalContent() {
           <div className="h-14 w-14 rounded-full bg-red-600/10 text-red-600 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <div className="space-y-1.5">
-            <h2 className="text-xl font-black text-gray-900 dark:text-gray-100">Booking Closed</h2>
+          <div className="space-y-2">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Booking Closed</h2>
             <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed max-w-xs mx-auto">
-              Booking{' '}
-              <span className="font-mono font-bold text-gray-900 dark:text-gray-100">
-                #{booking.guest_id}
-              </span>{' '}
+              Booking <BookingRef code={booking.guest_id} />{' '}
               is marked as{' '}
-              <span className="font-bold text-gray-900 dark:text-gray-100">
+              <span className="font-medium text-gray-900 dark:text-gray-100">
                 {formatStatusLabel(booking.status)}
               </span>
               .
             </p>
           </div>
-          <div className="p-4 neu-inset text-xs text-gray-600 dark:text-gray-300 text-left space-y-1.5">
+          <div className="p-4 neu-inset text-xs text-gray-600 dark:text-gray-300 text-left space-y-2">
             <p>
               <strong>Guest:</strong> {booking.customer_name}
             </p>
@@ -464,7 +454,7 @@ function GuestPortalContent() {
             {booking.refund_status && booking.refund_status !== 'none' && (
               <p>
                 <strong>Refund Status:</strong>{' '}
-                <span className="uppercase font-bold text-emerald-700">
+                <span className="font-medium text-emerald-700">
                   {booking.refund_status} ({formatCurrency(booking.refund_amount || 0)})
                 </span>
               </p>
@@ -480,7 +470,7 @@ function GuestPortalContent() {
               setIsLocked(false);
               setInputToken('');
             }}
-            className="neu-btn-primary w-full font-bold py-3 text-xs"
+            className="neu-btn-primary w-full font-medium py-3 text-xs"
           >
             Check Another Booking
           </button>
@@ -496,7 +486,7 @@ function GuestPortalContent() {
           <div className="h-12 w-12 rounded-full bg-emerald-600/10 flex items-center justify-center text-emerald-600 mx-auto">
             <Key className="w-6 h-6" />
           </div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-100 pt-2">
+          <h2 className="text-3xl font-semibold text-gray-900 dark:text-gray-100 pt-2">
             Manage your booking
           </h2>
           <p className="text-sm text-gray-600 dark:text-gray-300 max-w-sm mx-auto leading-relaxed">
@@ -514,14 +504,14 @@ function GuestPortalContent() {
               value={inputToken}
               onChange={(e) => setInputToken(e.target.value)}
               placeholder="e.g. JOY-738912"
-              className="neu-input w-full pl-10 pr-4 py-3.5 text-sm font-semibold text-gray-900 dark:text-gray-100 tracking-wider uppercase placeholder:normal-case placeholder:font-normal placeholder:tracking-normal"
+              className="neu-input w-full pl-10 pr-4 py-3.5 text-sm font-semibold text-gray-900 dark:text-gray-100 uppercase placeholder:normal-case placeholder:font-normal placeholder:tracking-normal"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="neu-btn-primary w-full font-bold py-3.5 text-xs"
+            className="neu-btn-primary w-full font-medium py-3.5 text-xs"
           >
             {loading ? 'Looking Up Booking...' : 'Find My Booking'}
           </button>
@@ -533,7 +523,7 @@ function GuestPortalContent() {
   return (
     <main className="max-w-6xl mx-auto px-2 sm:px-4 py-8 font-sans space-y-6 animate-fadeIn">
       {portalNotice && (
-        <div className="neu-card-sm p-4 text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-3">
+        <div className="neu-card-sm p-4 text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-3">
           <span>{portalNotice}</span>
           <button
             type="button"
@@ -547,17 +537,15 @@ function GuestPortalContent() {
 
       <div className="neu-card-sm p-5 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 neu-inset-sm px-3 py-1 font-mono inline-block mb-1">
-            Reference Code: #{booking.guest_id}
-          </span>
-          <h2 className="text-2xl font-black text-gray-900 dark:text-gray-100">
+          <BookingRef code={booking.guest_id} className="mb-2" />
+          <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
             {booking.villas?.name || 'Your Reservation'}
           </h2>
         </div>
         <button
           type="button"
           onClick={() => setBooking(null)}
-          className="neu-btn text-xs font-bold px-4 py-2.5 self-start sm:self-center"
+          className="neu-btn text-xs font-medium px-4 py-2.5 self-start sm:self-center"
         >
           Switch Booking
         </button>
@@ -570,14 +558,14 @@ function GuestPortalContent() {
             booking.catering_status === 'confirmed'
               ? 'text-emerald-700 dark:text-emerald-400'
               : 'text-amber-700 dark:text-amber-400'
-          }`}
+}`}
         >
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
             <div>
-              <p className="font-extrabold">
+              <p className="font-medium">
                 All-In Catering Status:{' '}
-                <span className="uppercase">{booking.catering_status || 'pending_payment'}</span>
+                <span className="">{booking.catering_status || 'pending_payment'}</span>
               </p>
               <p className="text-gray-600 dark:text-gray-300 mt-0.5">
                 Required Catering Payment:{' '}
@@ -597,12 +585,12 @@ function GuestPortalContent() {
         {/* Left: Edit Details & Cancel */}
         <div className="space-y-6">
           <div className="neu-card p-6 sm:p-7 space-y-5">
-            <h3 className="text-base font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
+            <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2 border-b border-gray-200 dark:border-gray-800 pb-3">
               <FileText className="w-4 h-4 text-emerald-600" /> Request Booking Changes
             </h3>
 
             <form onSubmit={handleSaveChanges} className="grid gap-4 sm:grid-cols-2 text-xs">
-              <div className="sm:col-span-2 p-3.5 neu-inset-sm text-gray-600 dark:text-gray-300 flex items-start gap-2.5">
+              <div className="sm:col-span-2 p-4 neu-inset-sm text-gray-600 dark:text-gray-300 flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>
                   Any detail, schedule, or guest changes you request here will be reviewed and
@@ -629,7 +617,7 @@ function GuestPortalContent() {
               </div>
 
               <div>
-                <label className="block text-gray-900 dark:text-gray-100 font-bold mb-1.5">
+                <label className="block text-gray-900 dark:text-gray-100 font-medium mb-2">
                   Reservation Date
                 </label>
                 <input
@@ -637,18 +625,18 @@ function GuestPortalContent() {
                   required
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
-                  className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold"
+                  className="neu-input w-full px-4 py-2.5 text-sm font-semibold"
                 />
               </div>
 
               <div>
-                <label className="block text-gray-900 dark:text-gray-100 font-bold mb-1.5">
+                <label className="block text-gray-900 dark:text-gray-100 font-medium mb-2">
                   Time Slot
                 </label>
                 <select
                   value={formSlot}
                   onChange={(e) => setFormSlot(e.target.value)}
-                  className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold"
+                  className="neu-input w-full px-4 py-2.5 text-sm font-semibold"
                 >
                   <option value="day">Daytime (8:00 AM – 5:00 PM)</option>
                   <option value="evening">Evening (6:00 PM – 7:00 AM)</option>
@@ -656,13 +644,13 @@ function GuestPortalContent() {
               </div>
 
               <div>
-                <label className="block text-gray-900 dark:text-gray-100 font-bold mb-1.5">
+                <label className="block text-gray-900 dark:text-gray-100 font-medium mb-2">
                   Package
                 </label>
                 <select
                   value={formPkg}
                   onChange={(e) => setFormPkg(e.target.value)}
-                  className="neu-input w-full px-3.5 py-2.5 text-sm font-semibold"
+                  className="neu-input w-full px-4 py-2.5 text-sm font-semibold"
                 >
                   <option value="with_catering">With Catering</option>
                   <option value="venue_only">Venue Only</option>
@@ -682,7 +670,7 @@ function GuestPortalContent() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="neu-btn-primary font-bold px-6 py-3 text-xs"
+                  className="neu-btn-primary font-medium px-6 py-3 text-xs"
                 >
                   {loading ? 'Sending Request...' : 'Submit Change Request'}
                 </button>
@@ -691,7 +679,7 @@ function GuestPortalContent() {
           </div>
 
           <div className="neu-card p-6 sm:p-7 space-y-4">
-            <h3 className="text-base font-extrabold text-red-600 flex items-center gap-2">
+            <h3 className="text-base font-semibold text-red-600 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-red-600" /> Cancel Reservation
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
@@ -702,7 +690,7 @@ function GuestPortalContent() {
             <button
               type="button"
               onClick={handleInitiateCancellation}
-              className="neu-btn text-red-600 font-extrabold px-5 py-2.5 text-xs"
+              className="neu-btn text-red-600 font-medium px-5 py-2.5 text-xs"
             >
               Request Cancellation
             </button>
@@ -713,19 +701,19 @@ function GuestPortalContent() {
         <div className="space-y-6">
           <div className="neu-card p-6 sm:p-8 space-y-5">
             <div>
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
+              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 block">
                 Invoice &amp; Payment Status
               </span>
-              <h4 className="text-lg font-extrabold text-gray-900 dark:text-gray-100 mt-0.5">
+              <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mt-0.5">
                 {formatPackageLabel(booking.package_option)}
               </h4>
               <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">
                 Status:{' '}
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="font-medium text-emerald-600 dark:text-emerald-400">
                   {formatStatusLabel(booking.status)}
                 </span>{' '}
                 • Method:{' '}
-                <span className="uppercase font-bold">
+                <span className="font-medium">
                   {booking.payment_channel || booking.payment_gateway || 'manual'}
                 </span>
               </p>
@@ -734,21 +722,21 @@ function GuestPortalContent() {
             <div className="neu-inset p-4 space-y-2.5 font-mono text-xs">
               <div className="flex justify-between text-gray-600 dark:text-gray-300">
                 <span>Total Price:</span>
-                <span className="font-bold text-gray-900 dark:text-gray-100">
+                <span className="font-medium text-gray-900 dark:text-gray-100">
                   {formatCurrency(booking.total_price, true)}
                 </span>
               </div>
               <div className="flex justify-between text-gray-600 dark:text-gray-300">
                 <span>Amount Paid:</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="font-medium text-emerald-600 dark:text-emerald-400">
                   {formatCurrency(booking.amount_paid, true)}
                 </span>
               </div>
               <div className="flex justify-between border-t border-gray-200 dark:border-gray-800 pt-2.5 text-sm">
-                <span className="font-bold text-gray-900 dark:text-gray-100">
+                <span className="font-medium text-gray-900 dark:text-gray-100">
                   Remaining Balance:
                 </span>
-                <span className="font-black text-amber-600 dark:text-amber-400">
+                <span className="font-medium text-amber-600 dark:text-amber-400">
                   {formatCurrency(booking.remaining_balance, true)}
                 </span>
               </div>
@@ -758,7 +746,7 @@ function GuestPortalContent() {
           {booking.remaining_balance > 0 ? (
             <div className="neu-card p-6 space-y-5">
               <div>
-                <h4 className="text-sm font-extrabold text-gray-900 dark:text-gray-100">
+                <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                   Submit Follow-Up / Balance Payment
                 </h4>
                 <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
@@ -768,7 +756,7 @@ function GuestPortalContent() {
               </div>
 
               {/* Payment Method Selector: GCash & Visa / Bank Transfer */}
-              <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset text-xs font-bold">
+              <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset text-xs font-medium">
                 {liveGateways.map((g) => {
                   const isGcash = g.provider_name?.toLowerCase().includes('gcash');
                   return (
@@ -776,11 +764,11 @@ function GuestPortalContent() {
                       key={g.id}
                       type="button"
                       onClick={() => setSelectedChannel(g.id)}
-                      className={`py-2 px-2 rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`py-2 px-2 rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                         selectedChannel === g.id
                           ? 'neu-btn-primary'
                           : 'text-gray-600 dark:text-gray-300'
-                      }`}
+}`}
                     >
                       {isGcash ? (
                         <Smartphone className="w-3.5 h-3.5" />
@@ -805,7 +793,7 @@ function GuestPortalContent() {
               <form onSubmit={handleInstallmentSubmit} className="space-y-3.5 text-xs">
                 {!fetchingGateways && activeGateway && (
                   <div className="neu-inset p-4 text-center space-y-2">
-                    <p className="font-bold text-emerald-600 dark:text-emerald-400 uppercase text-xs">
+                    <p className="font-medium text-emerald-600 dark:text-emerald-400 text-xs">
                       {activeGateway.provider_name}
                     </p>
                     {activeGateway.qrUrl && (
@@ -817,10 +805,10 @@ function GuestPortalContent() {
                         />
                       </div>
                     )}
-                    <p className="text-gray-900 dark:text-gray-100 font-bold">
+                    <p className="text-gray-900 dark:text-gray-100 font-medium">
                       {activeGateway.account_name}
                     </p>
-                    <p className="text-gray-600 dark:text-gray-300 font-mono font-bold select-all">
+                    <p className="text-gray-600 dark:text-gray-300 font-mono font-medium tabular-nums select-all">
                       {activeGateway.account_number}
                     </p>
                   </div>
@@ -841,7 +829,7 @@ function GuestPortalContent() {
                 />
 
                 <div>
-                  <label className="block mb-1.5 text-gray-900 dark:text-gray-100 font-bold">
+                  <label className="block mb-2 text-gray-900 dark:text-gray-100 font-medium">
                     Upload Receipt Screenshot *
                   </label>
                   <input
@@ -849,14 +837,14 @@ function GuestPortalContent() {
                     type="file"
                     required
                     accept="image/*"
-                    className="w-full text-xs text-gray-600 dark:text-gray-300 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white cursor-pointer"
+                    className="w-full text-xs text-gray-600 dark:text-gray-300 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-emerald-600 file:text-white cursor-pointer"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={uploading || Number(paymentAmount || 0) <= 0}
-                  className="neu-btn-primary w-full font-bold py-3 text-xs"
+                  className="neu-btn-primary w-full font-medium py-3 text-xs"
                 >
                   {uploading ? 'Uploading Receipt...' : 'Submit Follow-Up Payment for Approval'}
                 </button>
@@ -865,7 +853,7 @@ function GuestPortalContent() {
           ) : (
             <div className="neu-card p-6 text-center space-y-2 animate-fadeIn">
               <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-              <p className="text-emerald-600 dark:text-emerald-400 font-black uppercase tracking-wide text-xs">
+              <p className="text-emerald-600 dark:text-emerald-400 font-medium text-xs">
                 Fully Paid
               </p>
               <p className="text-gray-600 dark:text-gray-300 text-xs leading-normal max-w-xs mx-auto">

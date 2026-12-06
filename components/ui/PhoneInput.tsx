@@ -112,7 +112,7 @@ export default function PhoneInput({
           />
           <label
             htmlFor={id}
-            className="pointer-events-none absolute left-4 right-4 top-2 z-10 truncate text-xs font-medium text-gray-600 dark:text-gray-300 transition-all duration-150 peer-placeholder-shown:top-4 peer-placeholder-shown:text-sm peer-focus:top-2 peer-focus:text-xs peer-focus:text-emerald-600 dark:peer-focus:text-emerald-400"
+            className="pointer-events-none absolute left-4 right-4 top-2 z-10 truncate text-xs font-medium text-gray-600 dark:text-gray-300 origin-left transition-[transform,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] peer-placeholder-shown:translate-y-2 peer-placeholder-shown:scale-[1.1667] peer-focus:translate-y-0 peer-focus:scale-100 peer-focus:text-emerald-600 dark:peer-focus:text-emerald-400"
           >
             {label} ({selectedCountry.dial})
             {required ? ' *' : ''}

@@ -83,7 +83,7 @@ export default function AdminDashboardPage() {
       });
 
       if (res.ok) {
-        alert('Walk-in cash booking saved and confirmed!');
+        alert('Walk-in cash booking saved and confirmed');
         setShowWalkinModal(false);
         setCustName('');
         setCustPhone('');
@@ -125,23 +125,12 @@ export default function AdminDashboardPage() {
   );
 
   const displayedRevenueCollected = filteredHistory.reduce((sum, item) => {
-    const collected =
-      item.payment_mode === 'full'
-        ? item.total_price
-        : item.amount_paid && item.amount_paid > 0
-          ? item.amount_paid
-          : item.total_price * 0.5;
-    return sum + collected;
+    // amount_paid only holds money an admin has verified
+    return sum + Number(item.amount_paid || 0);
   }, 0);
 
   const displayedUnpaidReceivables = filteredHistory.reduce((sum, item) => {
-    const outstanding =
-      item.payment_mode !== 'full'
-        ? item.remaining_balance !== undefined && item.remaining_balance !== null
-          ? item.remaining_balance
-          : item.total_price * 0.5
-        : 0;
-    return sum + outstanding;
+    return sum + Number(item.remaining_balance ?? Math.max(0, item.total_price - (item.amount_paid || 0)));
   }, 0);
 
   const displayedTotalCount = filteredHistory.length;
@@ -177,17 +166,10 @@ export default function AdminDashboardPage() {
     ];
 
     const csvRows = filteredHistory.map((tx) => {
-      const displayPaid =
-        tx.payment_mode === 'full'
-          ? tx.total_price
-          : tx.amount_paid || tx.total_price * 0.5;
-
-      const displayRemaining =
-        tx.payment_mode === 'full'
-          ? 0
-          : tx.remaining_balance !== undefined && tx.remaining_balance !== null
-            ? tx.remaining_balance
-            : tx.total_price * 0.5;
+      const displayPaid = Number(tx.amount_paid || 0);
+      const displayRemaining = Number(
+        tx.remaining_balance ?? Math.max(0, tx.total_price - (tx.amount_paid || 0))
+      );
 
       return [
         `"${(tx.customer_name || '').replace(/"/g, '""')}"`,
@@ -235,10 +217,10 @@ export default function AdminDashboardPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-widest text-emerald-600 font-bold">
+          <p className="text-xs text-emerald-600 font-medium">
             Overview
           </p>
-          <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+          <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900">
             Revenue &amp; Bookings
           </h2>
         </div>
@@ -247,14 +229,14 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={() => setShowSummaryModal(true)}
-            className="neu-btn px-4 py-2.5 text-xs font-bold text-emerald-700"
+            className="neu-btn px-4 py-2.5 text-xs font-medium text-emerald-700"
           >
             View Summary
           </button>
           <button
             type="button"
             onClick={() => setShowWalkinModal(true)}
-            className="neu-btn-primary px-4 py-2.5 text-xs font-bold"
+            className="neu-btn-primary px-4 py-2.5 text-xs font-medium"
           >
             Add Walk-In Booking
           </button>
@@ -263,7 +245,7 @@ export default function AdminDashboardPage() {
 
       {/* Filter Bar */}
       <div className="neu-card-sm p-4 flex flex-wrap items-center gap-3">
-        <span className="text-xs font-bold uppercase text-slate-500 tracking-wider px-2">
+        <span className="text-xs font-medium text-slate-500 px-2">
           Filter:
         </span>
 
@@ -272,7 +254,7 @@ export default function AdminDashboardPage() {
           <select
             value={filterVilla}
             onChange={(e) => setFilterVilla(e.target.value)}
-            className="text-xs font-bold text-slate-700 bg-transparent outline-none cursor-pointer pr-2"
+            className="text-xs font-medium text-slate-700 bg-transparent outline-none cursor-pointer pr-2"
           >
             <option value="all">All Villas</option>
             {villas.map((v) => (
@@ -288,7 +270,7 @@ export default function AdminDashboardPage() {
           <select
             value={filterMonth}
             onChange={(e) => setFilterMonth(e.target.value)}
-            className="text-xs font-bold text-slate-700 bg-transparent outline-none cursor-pointer pr-2"
+            className="text-xs font-medium text-slate-700 bg-transparent outline-none cursor-pointer pr-2"
           >
             <option value="all">All Months</option>
             <option value="01">January</option>
@@ -313,7 +295,7 @@ export default function AdminDashboardPage() {
               setFilterVilla('all');
               setFilterMonth('all');
             }}
-            className="text-xs font-bold text-rose-600 hover:underline px-2 cursor-pointer"
+            className="text-xs font-medium text-rose-600 hover:underline px-2 cursor-pointer"
           >
             Clear Filters
           </button>
@@ -322,7 +304,7 @@ export default function AdminDashboardPage() {
         <button
           type="button"
           onClick={handleDownloadReport}
-          className="ml-auto neu-btn flex items-center gap-1.5 px-4 py-2 text-xs font-bold"
+          className="ml-auto neu-btn flex items-center gap-2 px-4 py-2 text-xs font-medium"
         >
           <Download className="w-3.5 h-3.5 text-emerald-600" />
           Download CSV
@@ -332,40 +314,40 @@ export default function AdminDashboardPage() {
       {/* Summary Metric Cards */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="neu-card p-5 space-y-2">
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <p className="text-xs font-medium text-slate-500">
             Revenue Collected
           </p>
-          <p className="text-2xl sm:text-3xl font-black text-emerald-600 font-mono">
+          <p className="text-2xl sm:text-3xl font-medium tabular-nums text-emerald-600 font-mono">
             {formatCurrency(displayedRevenueCollected, true)}
           </p>
         </div>
 
         <div className="neu-card p-5 space-y-2">
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <p className="text-xs font-medium text-slate-500">
             Total Bookings
           </p>
-          <p className="text-2xl sm:text-3xl font-black text-slate-900">{displayedTotalCount}</p>
+          <p className="text-2xl sm:text-3xl font-semibold text-slate-900">{displayedTotalCount}</p>
         </div>
 
         <div className="neu-card p-5 space-y-2">
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <p className="text-xs font-medium text-slate-500">
             Event Bookings
           </p>
-          <p className="text-2xl font-black text-slate-800">{displayedEventCount}</p>
+          <p className="text-2xl font-semibold text-slate-800">{displayedEventCount}</p>
         </div>
 
         <div className="neu-card p-5 space-y-2">
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <p className="text-xs font-medium text-slate-500">
             Overnight Stays
           </p>
-          <p className="text-2xl font-black text-slate-800">{displayedAccommodationCount}</p>
+          <p className="text-2xl font-semibold text-slate-800">{displayedAccommodationCount}</p>
         </div>
       </div>
 
       {/* Bookings Table */}
       <div className="space-y-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-700">Recent Bookings</h3>
+          <h3 className="text-sm font-semibold text-slate-700">Recent Bookings</h3>
           <p className="text-xs text-slate-500">
             Showing all pending and confirmed bookings for your selected filter.
           </p>
@@ -374,7 +356,7 @@ export default function AdminDashboardPage() {
         <div className="neu-card overflow-hidden p-2">
           <div className="max-h-[75vh] overflow-y-auto overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-700 border-collapse">
-              <thead className="font-bold text-slate-500 uppercase tracking-wider border-b border-slate-300/60 text-xs">
+              <thead className="font-medium text-slate-500 border-b border-slate-300/60 text-xs">
                 <tr>
                   <th className="p-4">Guest &amp; Villa</th>
                   <th className="p-4">Date</th>
@@ -392,28 +374,17 @@ export default function AdminDashboardPage() {
                   </tr>
                 ) : (
                   filteredHistory.map((tx) => {
-                    const displayPaid =
-                      tx.payment_mode === 'full'
-                        ? tx.total_price
-                        : tx.amount_paid !== undefined &&
-                            tx.amount_paid !== null &&
-                            tx.amount_paid > 0
-                          ? tx.amount_paid
-                          : tx.total_price * 0.5;
-
-                    const displayRemaining =
-                      tx.payment_mode === 'full'
-                        ? 0
-                        : tx.remaining_balance !== undefined && tx.remaining_balance !== null
-                          ? tx.remaining_balance
-                          : tx.total_price * 0.5;
+                    const displayPaid = Number(tx.amount_paid || 0);
+                    const displayRemaining = Number(
+                      tx.remaining_balance ?? Math.max(0, tx.total_price - (tx.amount_paid || 0))
+                    );
 
                     return (
                       <tr key={tx.id} className="hover:bg-white/30 transition-colors">
-                        <td className="p-4 space-y-1.5">
+                        <td className="p-4 space-y-2">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <span className="font-bold text-slate-900 text-sm block">
+                              <span className="font-medium text-slate-900 text-sm block">
                                 {tx.customer_name}
                               </span>
                               <span className="text-slate-500 font-semibold text-xs block">
@@ -421,17 +392,17 @@ export default function AdminDashboardPage() {
                               </span>
                             </div>
                             <span
-                              className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded-lg ${
+                              className={`text-xs font-medium px-2.5 py-0.5 rounded-lg ${
                                 tx.payment_mode === 'full'
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : 'bg-amber-100 text-amber-800'
-                              }`}
+}`}
                             >
                               {tx.payment_mode === 'full' ? 'Full Payment' : '50% Deposit'}
                             </span>
                           </div>
 
-                          <div className="flex flex-wrap gap-1.5 items-center font-bold text-xs uppercase pt-0.5">
+                          <div className="flex flex-wrap gap-2 items-center font-medium text-xs pt-0.5">
                             <span className="neu-inset-sm px-2 py-0.5 text-slate-600">
                               {formatStatusLabel(tx.status)}
                             </span>
@@ -453,13 +424,13 @@ export default function AdminDashboardPage() {
                         <td className="p-4 text-slate-700 font-semibold whitespace-nowrap">
                           {tx.event_date}
                         </td>
-                        <td className="p-4 text-right font-mono font-bold text-emerald-700">
+                        <td className="p-4 text-right font-mono font-medium tabular-nums text-emerald-700">
                           {formatCurrency(displayPaid, true)}
                         </td>
-                        <td className="p-4 text-right font-mono font-bold text-amber-700">
+                        <td className="p-4 text-right font-mono font-medium tabular-nums text-amber-700">
                           {formatCurrency(displayRemaining, true)}
                         </td>
-                        <td className="p-4 text-right font-mono font-black text-slate-900">
+                        <td className="p-4 text-right font-mono font-medium tabular-nums text-slate-900">
                           {formatCurrency(tx.total_price, true)}
                         </td>
                       </tr>

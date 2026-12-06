@@ -64,6 +64,13 @@ export function formatStatusLabel(status: string | null | undefined): string {
   return map[status] || status.replace(/_/g, ' ');
 }
 
+/** "pending_payment" -> "Pending payment" */
+export function sentenceCase(value: string | null | undefined): string {
+  if (!value) return '';
+  const text = value.replace(/_/g, ' ').trim().toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /**
  * Formats a booking's date or stay range for display.
  */

@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/utils/supabase/client';
+import { getAttachmentUrl } from '@/utils/attachments';
 import { formatCurrency } from '@/utils/formatters';
 import type { PaymentSetting, SystemSettings } from '@/types';
+import BookingRef from '@/components/ui/BookingRef';
 import { AdminTableSkeleton } from '@/components/ui/Skeleton';
 import {
   Sliders,
@@ -128,10 +130,9 @@ export default function AdminPaymentSettingsPage() {
         initialNames[item.id] = item.account_name;
         initialNumbers[item.id] = item.account_number;
         if (item.qr_file_path) {
-          const { data: urlData } = supabase.storage
-            .from('booking-attachments')
-            .getPublicUrl(item.qr_file_path);
-          if (urlData?.publicUrl) initialPreviews[item.id] = urlData.publicUrl;
+          // booking-attachments is private; preview through a signed link
+          const url = await getAttachmentUrl(supabase, item.qr_file_path);
+          if (url) initialPreviews[item.id] = url;
         }
       }
       setNames(initialNames);
@@ -166,7 +167,7 @@ export default function AdminPaymentSettingsPage() {
         body: JSON.stringify(sysSettings),
       });
       if (res.ok) {
-        alert('Forfeiture, catering, and notification rules saved!');
+        alert('Forfeiture, catering and notification rules saved');
       } else {
         const err = await res.json();
         alert(`Failed to save rules: ${err.error}`);
@@ -251,7 +252,7 @@ export default function AdminPaymentSettingsPage() {
 
       if (dbError) throw dbError;
 
-      alert('QR code updated!');
+      alert('QR code updated');
       loadAllPaymentData();
     } catch (err: any) {
       alert(`Could not upload QR code: ${err.message}`);
@@ -281,7 +282,7 @@ export default function AdminPaymentSettingsPage() {
         );
 
       if (error) throw error;
-      alert('Payment account details saved!');
+      alert('Payment account details saved');
       loadAllPaymentData();
     } catch (err: any) {
       alert(`Could not save changes: ${err.message}`);
@@ -307,10 +308,10 @@ export default function AdminPaymentSettingsPage() {
       {/* Header & Sub-Navigation */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-widest text-emerald-600 dark:text-emerald-400 font-bold">
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
             Payments &amp; Business Rules
           </p>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 sm:text-3xl">
+          <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 sm:text-3xl">
             Payment &amp; Rules Manager
           </h2>
           <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">
@@ -322,33 +323,33 @@ export default function AdminPaymentSettingsPage() {
           <button
             type="button"
             onClick={() => setActiveSubTab('transactions')}
-            className={`px-4 py-2 font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 font-semibold rounded-lg transition-colors flex items-center gap-2 ${
               activeSubTab === 'transactions'
                 ? 'neu-btn-primary'
                 : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100'
-            }`}
+}`}
           >
             <CreditCard className="w-3.5 h-3.5" /> Manual &amp; Cash Ledger
           </button>
           <button
             type="button"
             onClick={() => setActiveSubTab('rules')}
-            className={`px-4 py-2 font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 font-semibold rounded-lg transition-colors flex items-center gap-2 ${
               activeSubTab === 'rules'
                 ? 'neu-btn-primary'
                 : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100'
-            }`}
+}`}
           >
             <Sliders className="w-3.5 h-3.5" /> Forfeiture &amp; Catering Rules
           </button>
           <button
             type="button"
             onClick={() => setActiveSubTab('manual_qr')}
-            className={`px-4 py-2 font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 font-semibold rounded-lg transition-colors flex items-center gap-2 ${
               activeSubTab === 'manual_qr'
                 ? 'neu-btn-primary'
                 : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100'
-            }`}
+}`}
           >
             <QrCode className="w-3.5 h-3.5" /> Manual QR Accounts
           </button>
@@ -360,7 +361,7 @@ export default function AdminPaymentSettingsPage() {
         <div className="space-y-4">
           <div className="neu-card-sm p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <span className="text-gray-600 dark:text-gray-300 uppercase tracking-wider mr-1">
+              <span className="text-gray-600 dark:text-gray-300 mr-1">
                 Filter Gateway:
               </span>
               {(['all', 'manual', 'cash'] as const).map((gw) => (
@@ -368,11 +369,11 @@ export default function AdminPaymentSettingsPage() {
                   key={gw}
                   type="button"
                   onClick={() => setGatewayFilter(gw)}
-                  className={`px-3.5 py-1.5 rounded-lg transition-all uppercase text-xs ${
+                  className={`px-4 py-1.5 rounded-lg transition-colors text-xs ${
                     gatewayFilter === gw
                       ? 'neu-btn-primary'
                       : 'neu-btn text-gray-600 dark:text-gray-300'
-                  }`}
+}`}
                 >
                   {gw === 'all'
                     ? 'All Transactions'
@@ -390,7 +391,7 @@ export default function AdminPaymentSettingsPage() {
           <div className="neu-card p-2 overflow-hidden">
             <div className="overflow-x-auto max-h-[68vh]">
               <table className="w-full text-left text-xs text-gray-900 dark:text-gray-100 min-w-[1000px] border-collapse">
-                <thead className="font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border-b border-gray-200 dark:border-gray-800 text-xs">
+                <thead className="font-semibold text-gray-600 dark:text-gray-300 border-b border-gray-200 dark:border-gray-800 text-xs">
                   <tr>
                     <th className="p-4">Guest &amp; Booking</th>
                     <th className="p-4">Gateway &amp; Channel</th>
@@ -418,20 +419,20 @@ export default function AdminPaymentSettingsPage() {
                           <div className="font-semibold text-gray-900 dark:text-gray-100 text-sm">
                             {tx.bookings?.customer_name || tx.account_name || 'Guest'}
                           </div>
-                          <div className="text-xs text-gray-600 dark:text-gray-300 font-mono">
-                            #{tx.bookings?.guest_id || 'BOOKING'} •{' '}
-                            {tx.bookings?.event_date || ''}
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-gray-600 dark:text-gray-300">
+                            {tx.bookings?.guest_id && <BookingRef code={tx.bookings.guest_id} />}
+                            <span className="font-mono">{tx.bookings?.event_date || ''}</span>
                           </div>
                         </td>
                         <td className="p-4">
                           <span
-                            className={`text-xs font-semibold uppercase px-2.5 py-0.5 rounded border inline-block ${
+                            className={`text-xs font-semibold px-2.5 py-0.5 rounded border inline-block ${
                               tx.payment_gateway === 'paymongo'
                                 ? 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-800/60'
                                 : tx.payment_gateway === 'cash'
                                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800/60'
                                   : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800/60'
-                            }`}
+}`}
                           >
                             {tx.payment_gateway === 'paymongo'
                               ? 'PayMongo'
@@ -439,22 +440,22 @@ export default function AdminPaymentSettingsPage() {
                                 ? 'Cash'
                                 : 'Manual'}
                           </span>
-                          <span className="ml-2 text-xs font-semibold uppercase text-gray-600 dark:text-gray-300">
+                          <span className="ml-2 text-xs font-semibold text-gray-600 dark:text-gray-300">
                             {tx.payment_channel || 'N/A'}
                           </span>
                         </td>
-                        <td className="p-4 uppercase text-xs font-semibold text-gray-600 dark:text-gray-300">
+                        <td className="p-4 text-xs font-semibold text-gray-600 dark:text-gray-300">
                           {(tx.payment_phase || tx.phase || 'downpayment').replace(/_/g, ' ')}
                         </td>
                         <td className="p-4 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                           #{tx.reference_number || 'N/A'}
                         </td>
-                        <td className="p-4 text-right font-mono font-bold text-gray-900 dark:text-gray-100 text-sm">
+                        <td className="p-4 text-right font-mono font-medium tabular-nums text-gray-900 dark:text-gray-100 text-sm">
                           {formatCurrency(tx.amount)}
                         </td>
                         <td className="p-4 text-center">
                           <span
-                            className={`text-xs font-semibold uppercase px-2.5 py-1 rounded border ${
+                            className={`text-xs font-semibold px-2.5 py-1 rounded border ${
                               tx.status === 'paid' || tx.status === 'verified'
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800/60'
                                 : tx.status === 'failed' ||
@@ -462,13 +463,13 @@ export default function AdminPaymentSettingsPage() {
                                     tx.status === 'rejected'
                                   ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800/60'
                                   : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800/60'
-                            }`}
+}`}
                           >
                             {tx.status}
                           </span>
                         </td>
                         <td className="p-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-2">
                             {(tx.status === 'pending_verification' || tx.status === 'pending') && (
                               <>
                                 <button
@@ -515,7 +516,7 @@ export default function AdminPaymentSettingsPage() {
         <form onSubmit={handleSaveRules} className="neu-card p-6 sm:p-8 space-y-6">
           <div className="border-b border-gray-200 dark:border-gray-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                 Dynamic Forfeiture, Catering &amp; Alert Rules
               </h3>
               <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
@@ -532,7 +533,7 @@ export default function AdminPaymentSettingsPage() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900 dark:text-gray-100">
+                  <h4 className="text-xs font-semibold text-gray-900 dark:text-gray-100">
                     Cancellation Window
                   </h4>
                 </div>
@@ -556,7 +557,7 @@ export default function AdminPaymentSettingsPage() {
                     forfeiture_days: Number(e.target.value) || 0,
                   }))
                 }
-                className="neu-input w-full px-3.5 py-2 text-sm font-mono font-semibold text-gray-900 dark:text-gray-100"
+                className="neu-input w-full px-4 py-2 text-sm font-mono font-semibold text-gray-900 dark:text-gray-100"
               />
             </div>
 
@@ -565,7 +566,7 @@ export default function AdminPaymentSettingsPage() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900 dark:text-gray-100">
+                  <h4 className="text-xs font-semibold text-gray-900 dark:text-gray-100">
                     Required Catering Fee
                   </h4>
                 </div>
@@ -588,7 +589,7 @@ export default function AdminPaymentSettingsPage() {
                     catering_required_amount: Number(e.target.value) || 0,
                   }))
                 }
-                className="neu-input w-full px-3.5 py-2 text-sm font-mono font-semibold text-gray-900 dark:text-gray-100"
+                className="neu-input w-full px-4 py-2 text-sm font-mono font-semibold text-gray-900 dark:text-gray-100"
               />
             </div>
 
@@ -597,7 +598,7 @@ export default function AdminPaymentSettingsPage() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900 dark:text-gray-100">
+                  <h4 className="text-xs font-semibold text-gray-900 dark:text-gray-100">
                     Catering Deadline Rule
                   </h4>
                 </div>
@@ -611,7 +612,7 @@ export default function AdminPaymentSettingsPage() {
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <span className="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-300 mb-1">
+                  <span className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
                     Days Before
                   </span>
                   <input
@@ -630,7 +631,7 @@ export default function AdminPaymentSettingsPage() {
                   />
                 </div>
                 <div>
-                  <span className="block text-xs font-semibold uppercase text-gray-600 dark:text-gray-300 mb-1">
+                  <span className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
                     If Unpaid
                   </span>
                   <select
@@ -656,7 +657,7 @@ export default function AdminPaymentSettingsPage() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-indigo-500 shrink-0" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900 dark:text-gray-100">
+                <h4 className="text-xs font-semibold text-gray-900 dark:text-gray-100">
                   Admin SMS (Textbee) &amp; Email (Resend) Alert Recipients
                 </h4>
               </div>
@@ -666,7 +667,7 @@ export default function AdminPaymentSettingsPage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2 text-xs">
               <div>
-                <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
+                <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-2">
                   Admin Mobile Number for Instant SMS Alerts
                 </label>
                 <input
@@ -676,11 +677,11 @@ export default function AdminPaymentSettingsPage() {
                     setSysSettings((prev) => ({ ...prev, admin_alert_phone: e.target.value }))
                   }
                   placeholder="+639171234567 (Overrides ADMIN_ALERT_PHONE if set)"
-                  className="neu-input w-full px-3.5 py-2.5 font-mono font-semibold text-gray-900 dark:text-gray-100"
+                  className="neu-input w-full px-4 py-2.5 font-mono font-semibold text-gray-900 dark:text-gray-100"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
+                <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-2">
                   Admin Email for Booking Notifications
                 </label>
                 <input
@@ -690,7 +691,7 @@ export default function AdminPaymentSettingsPage() {
                     setSysSettings((prev) => ({ ...prev, admin_alert_email: e.target.value }))
                   }
                   placeholder="admin@joysevents.com"
-                  className="neu-input w-full px-3.5 py-2.5 font-medium text-gray-900 dark:text-gray-100"
+                  className="neu-input w-full px-4 py-2.5 font-medium text-gray-900 dark:text-gray-100"
                 />
               </div>
             </div>
@@ -712,7 +713,7 @@ export default function AdminPaymentSettingsPage() {
           {settings.length === 0 ? (
             <div className="neu-card p-8 text-center space-y-4">
               <div className="space-y-1">
-                <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
+                <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
                   No Manual Payment Accounts Found
                 </h3>
                 <p className="text-xs text-gray-600 dark:text-gray-300 max-w-md mx-auto">
@@ -753,7 +754,7 @@ export default function AdminPaymentSettingsPage() {
                     await loadAllPaymentData();
                   }
                 }}
-                className="neu-btn-primary px-5 py-2.5 text-xs font-bold"
+                className="neu-btn-primary px-5 py-2.5 text-xs font-medium"
               >
                 Initialize Default Manual QR Accounts
               </button>
@@ -767,17 +768,17 @@ export default function AdminPaymentSettingsPage() {
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                      <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base">
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base">
                         {gate.provider_name}
                       </h3>
-                      <span className="neu-inset-sm text-xs uppercase font-mono text-gray-600 dark:text-gray-300 px-2.5 py-1">
+                      <span className="neu-inset-sm text-xs font-mono text-gray-600 dark:text-gray-300 px-2.5 py-1">
                         {gate.id}
                       </span>
                     </div>
 
                     <div className="space-y-3 text-xs">
                       <div>
-                        <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
+                        <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-2">
                           Account Name
                         </label>
                         <input
@@ -786,11 +787,11 @@ export default function AdminPaymentSettingsPage() {
                           onChange={(e) =>
                             setNames((prev) => ({ ...prev, [gate.id]: e.target.value }))
                           }
-                          className="neu-input w-full px-3.5 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-100"
+                          className="neu-input w-full px-4 py-2.5 text-sm font-medium text-gray-900 dark:text-gray-100"
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
+                        <label className="block font-semibold text-gray-600 dark:text-gray-300 mb-2">
                           Account or Mobile Number
                         </label>
                         <input
@@ -799,7 +800,7 @@ export default function AdminPaymentSettingsPage() {
                           onChange={(e) =>
                             setNumbers((prev) => ({ ...prev, [gate.id]: e.target.value }))
                           }
-                          className="neu-input w-full px-3.5 py-2.5 text-sm font-mono font-semibold text-gray-900 dark:text-gray-100"
+                          className="neu-input w-full px-4 py-2.5 text-sm font-mono font-semibold text-gray-900 dark:text-gray-100"
                         />
                       </div>
                     </div>
@@ -808,7 +809,7 @@ export default function AdminPaymentSettingsPage() {
                       <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-2">
                         QR Code Image
                       </label>
-                      <div className="neu-inset p-3.5 flex items-center gap-4">
+                      <div className="neu-inset p-4 flex items-center gap-4">
                         <div className="neu-card-sm h-20 w-20 overflow-hidden relative flex items-center justify-center shrink-0 p-1">
                           {qrPreviews[gate.id] ? (
                             <img
@@ -837,7 +838,7 @@ export default function AdminPaymentSettingsPage() {
                           />
                           <label
                             htmlFor={`file-${gate.id}`}
-                            className="neu-btn inline-block text-emerald-700 dark:text-emerald-400 px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                            className="neu-btn inline-block text-emerald-700 dark:text-emerald-400 px-4 py-1.5 text-xs font-semibold cursor-pointer"
                           >
                             Upload QR Image
                           </label>
@@ -850,7 +851,7 @@ export default function AdminPaymentSettingsPage() {
                     type="button"
                     disabled={savingId !== null}
                     onClick={() => handleTextUpdate(gate.id)}
-                    className="neu-btn-primary w-full text-xs font-bold py-3 mt-4"
+                    className="neu-btn-primary w-full text-xs font-medium py-3 mt-4"
                   >
                     {savingId === gate.id ? 'Saving...' : 'Save Account Details'}
                   </button>
@@ -872,7 +873,7 @@ export default function AdminPaymentSettingsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-              <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base">
+              <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base">
                 Edit Payment Transaction
               </h3>
               <button

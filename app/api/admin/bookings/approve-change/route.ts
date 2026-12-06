@@ -1,10 +1,11 @@
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser } from '@/utils/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatchBookingNotifications } from '@/utils/notifications';
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient();
+    const { supabase, unauthorizedResponse } = await requireAdminUser();
+    if (unauthorizedResponse) return unauthorizedResponse;
     const { requestId, action, reason } = await req.json();
 
     const {
@@ -157,7 +158,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        message: 'Changes approved, forfeiture policy evaluated, and guest notified!',
+        message: 'Changes approved and guest notified',
       });
     }
 

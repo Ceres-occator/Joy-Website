@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, CheckCircle2, XCircle, Eye } from 'lucide-react';
-import { formatCurrency, formatPackageLabel } from '@/utils/formatters';
+import { formatCurrency, formatPackageLabel, sentenceCase } from '@/utils/formatters';
 import type { BookingRecord } from '@/types';
+import BookingRef from '@/components/ui/BookingRef';
 
 interface BookingHistoryDrawerProps {
   booking: BookingRecord | null;
@@ -51,53 +52,54 @@ export default function BookingHistoryDrawer({
         <div className="space-y-5 flex-1 overflow-y-auto pr-1">
           <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
             <div>
-              <h3 className="font-black text-gray-900 dark:text-gray-100 text-base">
+              <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base">
                 Booking History &amp; Approvals
               </h3>
-              <p className="text-gray-600 dark:text-gray-300 text-xs mt-0.5">
-                Code: #{booking.guest_id || 'Manual Entry'} • {booking.customer_name}
+              <p className="flex flex-wrap items-center gap-2 text-gray-600 dark:text-gray-300 text-xs mt-1">
+                {booking.guest_id ? <BookingRef code={booking.guest_id} /> : <span>Walk-in</span>}
+                <span>{booking.customer_name}</span>
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="neu-btn px-2.5 h-8 flex items-center justify-center font-bold text-gray-600 dark:text-gray-300"
+              className="neu-btn px-2.5 h-8 flex items-center justify-center font-medium text-gray-600 dark:text-gray-300"
             >
               Close
             </button>
           </div>
 
           <div className="neu-inset p-4 font-mono space-y-2">
-            <p className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase">
+            <p className="text-xs font-medium text-gray-600 dark:text-gray-300">
               Current Approved Payment Summary
             </p>
             <div className="flex justify-between">
               <span className="text-gray-600 dark:text-gray-300">Total Price:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-bold">
+              <span className="text-gray-900 dark:text-gray-100 font-medium">
                 {formatCurrency(booking.total_price)}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-600 dark:text-gray-300">Approved Paid So Far:</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
                 {formatCurrency(booking.amount_paid)}
               </span>
             </div>
             <div className="flex justify-between border-t border-gray-200 dark:border-gray-800 pt-2">
-              <span className="text-gray-900 dark:text-gray-100 font-bold">Remaining Balance:</span>
-              <span className="text-amber-600 dark:text-amber-400 font-black">
+              <span className="text-gray-900 dark:text-gray-100 font-medium">Remaining Balance:</span>
+              <span className="text-amber-600 dark:text-amber-400 font-medium">
                 {formatCurrency(booking.remaining_balance)}
               </span>
             </div>
           </div>
 
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-gray-600 dark:text-gray-300">
               Follow-Up Payments &amp; Edited Details
             </h4>
 
             {loading ? (
-              <p className="text-gray-600 dark:text-gray-300 animate-pulse py-4">
+              <p className="text-gray-600 dark:text-gray-300 py-4">
                 Loading history...
               </p>
             ) : logs.length === 0 ? (
@@ -118,7 +120,7 @@ export default function BookingHistoryDrawer({
                       key={log.id}
                       className="neu-card-sm p-4 space-y-2.5 text-gray-700 dark:text-gray-200"
                     >
-                      <div className="flex justify-between items-center text-xs font-bold">
+                      <div className="flex justify-between items-center text-xs font-medium">
                         <span
                           className={
                             log.type === 'payment_installment'
@@ -153,7 +155,7 @@ export default function BookingHistoryDrawer({
                           <button
                             type="button"
                             onClick={() => toggleCollapse(log.id)}
-                            className="w-full flex items-center justify-between text-gray-900 dark:text-gray-100 font-bold neu-inset px-3 py-2 text-xs cursor-pointer"
+                            className="w-full flex items-center justify-between text-gray-900 dark:text-gray-100 font-medium neu-inset px-3 py-2 text-xs cursor-pointer"
                           >
                             <span className="text-left">{log.summary}</span>
                             {isExpanded ? (
@@ -165,20 +167,20 @@ export default function BookingHistoryDrawer({
 
                           {isExpanded && after && (
                             <div className="p-3 neu-inset text-xs text-gray-700 dark:text-gray-200 space-y-2 animate-fadeIn">
-                              <p className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase">
+                              <p className="text-xs font-medium text-gray-600 dark:text-gray-300">
                                 Edited Details (Current → Requested):
                               </p>
-                              <div className="divide-y divide-gray-200 dark:divide-gray-800 space-y-1.5">
+                              <div className="divide-y divide-gray-200 dark:divide-gray-800 space-y-2">
                                 {after.customer_name &&
                                   before.customer_name !== after.customer_name && (
                                     <div className="pt-1.5">
-                                      <span className="text-xs text-gray-500 font-bold block">
+                                      <span className="text-xs text-gray-500 font-medium block">
                                         Guest Name
                                       </span>
                                       <span className="line-through text-gray-400 mr-2">
                                         {before.customer_name}
                                       </span>
-                                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                         → {after.customer_name}
                                       </span>
                                     </div>
@@ -186,13 +188,13 @@ export default function BookingHistoryDrawer({
                                 {after.customer_phone &&
                                   before.customer_phone !== after.customer_phone && (
                                     <div className="pt-1.5">
-                                      <span className="text-xs text-gray-500 font-bold block">
+                                      <span className="text-xs text-gray-500 font-medium block">
                                         Mobile Phone
                                       </span>
                                       <span className="line-through text-gray-400 mr-2">
                                         {before.customer_phone}
                                       </span>
-                                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                         → {after.customer_phone}
                                       </span>
                                     </div>
@@ -200,26 +202,26 @@ export default function BookingHistoryDrawer({
                                 {after.email !== undefined &&
                                   (before.email || '') !== (after.email || '') && (
                                     <div className="pt-1.5">
-                                      <span className="text-xs text-gray-500 font-bold block">
+                                      <span className="text-xs text-gray-500 font-medium block">
                                         Email Address
                                       </span>
                                       <span className="line-through text-gray-400 mr-2">
                                         {before.email || 'None'}
                                       </span>
-                                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                         → {after.email || 'None'}
                                       </span>
                                     </div>
                                   )}
                                 {after.event_date && before.event_date !== after.event_date && (
                                   <div className="pt-1.5">
-                                    <span className="text-xs text-gray-500 font-bold block">
+                                    <span className="text-xs text-gray-500 font-medium block">
                                       Reservation Date
                                     </span>
                                     <span className="line-through text-gray-400 mr-2">
                                       {before.event_date}
                                     </span>
-                                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                       → {after.event_date}
                                     </span>
                                   </div>
@@ -227,13 +229,13 @@ export default function BookingHistoryDrawer({
                                 {after.slot_assignment &&
                                   before.slot_assignment !== after.slot_assignment && (
                                     <div className="pt-1.5">
-                                      <span className="text-xs text-gray-500 font-bold block">
+                                      <span className="text-xs text-gray-500 font-medium block">
                                         Time Slot
                                       </span>
                                       <span className="line-through text-gray-400 mr-2">
                                         {before.slot_assignment}
                                       </span>
-                                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                         → {after.slot_assignment}
                                       </span>
                                     </div>
@@ -241,13 +243,13 @@ export default function BookingHistoryDrawer({
                                 {after.pax_count !== undefined &&
                                   Number(before.pax_count) !== Number(after.pax_count) && (
                                     <div className="pt-1.5">
-                                      <span className="text-xs text-gray-500 font-bold block">
+                                      <span className="text-xs text-gray-500 font-medium block">
                                         Guests (Pax)
                                       </span>
                                       <span className="line-through text-gray-400 mr-2">
                                         {before.pax_count}
                                       </span>
-                                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                         → {after.pax_count}
                                       </span>
                                     </div>
@@ -255,13 +257,13 @@ export default function BookingHistoryDrawer({
                                 {after.package_option &&
                                   before.package_option !== after.package_option && (
                                     <div className="pt-1.5">
-                                      <span className="text-xs text-gray-500 font-bold block">
+                                      <span className="text-xs text-gray-500 font-medium block">
                                         Package
                                       </span>
                                       <span className="line-through text-gray-400 mr-2">
                                         {formatPackageLabel(before.package_option)}
                                       </span>
-                                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                         → {formatPackageLabel(after.package_option)}
                                       </span>
                                     </div>
@@ -269,13 +271,13 @@ export default function BookingHistoryDrawer({
                                 {after.total_price !== undefined &&
                                   Number(before.total_price) !== Number(after.total_price) && (
                                     <div className="pt-1.5">
-                                      <span className="text-xs text-gray-500 font-bold block">
+                                      <span className="text-xs text-gray-500 font-medium block">
                                         Recalculated Total Price
                                       </span>
                                       <span className="line-through text-gray-400 mr-2">
                                         {formatCurrency(before.total_price)}
                                       </span>
-                                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                         → {formatCurrency(after.total_price)}
                                       </span>
                                     </div>
@@ -287,17 +289,17 @@ export default function BookingHistoryDrawer({
                           <p className="text-xs">
                             Status:{' '}
                             <span
-                              className={`font-bold ${
+                              className={`font-medium ${
                                 log.status === 'approved'
                                   ? 'text-emerald-600 dark:text-emerald-400'
                                   : log.status === 'rejected'
                                   ? 'text-rose-600 dark:text-rose-400'
                                   : 'text-amber-600 dark:text-amber-400'
-                              }`}
+}`}
                             >
                               {log.status === 'pending_approval'
-                                ? 'PENDING ADMIN APPROVAL'
-                                : log.status.replace(/_/g, ' ').toUpperCase()}
+                                ? 'Awaiting admin approval'
+                                : sentenceCase(log.status)}
                             </span>
                           </p>
 
@@ -307,7 +309,7 @@ export default function BookingHistoryDrawer({
                                 type="button"
                                 disabled={processingId !== null}
                                 onClick={() => onOwnerDecision(log.raw_ticket_id, 'reject')}
-                                className="flex-1 neu-btn text-rose-600 py-2 text-xs font-bold flex items-center justify-center gap-1"
+                                className="flex-1 neu-btn text-rose-600 py-2 text-xs font-medium flex items-center justify-center gap-1"
                               >
                                 <XCircle className="w-3.5 h-3.5" /> Decline Changes
                               </button>
@@ -315,7 +317,7 @@ export default function BookingHistoryDrawer({
                                 type="button"
                                 disabled={processingId !== null}
                                 onClick={() => onOwnerDecision(log.raw_ticket_id, 'approve')}
-                                className="flex-1 neu-btn-primary py-2 text-xs font-bold flex items-center justify-center gap-1"
+                                className="flex-1 neu-btn-primary py-2 text-xs font-medium flex items-center justify-center gap-1"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Approve Changes
                               </button>
@@ -324,14 +326,14 @@ export default function BookingHistoryDrawer({
                         </div>
                       ) : (
                         <div className="space-y-2 text-xs">
-                          <p className="font-bold text-gray-900 dark:text-gray-100">
+                          <p className="font-medium text-gray-900 dark:text-gray-100">
                             {log.summary}
                           </p>
                           <div className="neu-inset p-3 text-gray-600 dark:text-gray-300 space-y-1">
                             {Number(log.amount_paid || 0) > 0 && (
                               <p className="flex justify-between">
                                 <span>Amount Submitted:</span>
-                                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                <span className="font-mono font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
                                   {formatCurrency(Number(log.amount_paid))}
                                 </span>
                               </p>
@@ -339,7 +341,7 @@ export default function BookingHistoryDrawer({
                             {log.reference_number && (
                               <p className="flex justify-between">
                                 <span>Reference #:</span>
-                                <span className="font-mono font-bold text-gray-900 dark:text-gray-100">
+                                <span className="font-mono font-medium tabular-nums text-gray-900 dark:text-gray-100">
                                   {log.reference_number}
                                 </span>
                               </p>
@@ -355,17 +357,17 @@ export default function BookingHistoryDrawer({
                             <p className="flex justify-between pt-1 border-t border-gray-200 dark:border-gray-800">
                               <span>Status:</span>
                               <span
-                                className={`font-bold ${
+                                className={`font-medium ${
                                   log.status === 'approved'
                                     ? 'text-emerald-600 dark:text-emerald-400'
                                     : log.status === 'rejected'
                                     ? 'text-rose-600 dark:text-rose-400'
                                     : 'text-amber-600 dark:text-amber-400'
-                                }`}
+}`}
                               >
                                 {log.status === 'pending_approval'
-                                  ? 'PENDING ADMIN APPROVAL'
-                                  : log.status.replace(/_/g, ' ').toUpperCase()}
+                                  ? 'Awaiting admin approval'
+                                  : sentenceCase(log.status)}
                               </span>
                             </p>
                           </div>
@@ -376,7 +378,7 @@ export default function BookingHistoryDrawer({
                               onClick={() =>
                                 onOpenImage(log.receipt_file_path!, 'Follow-Up Payment Receipt')
                               }
-                              className="text-emerald-600 dark:text-emerald-400 hover:underline font-bold inline-flex items-center gap-1 pt-0.5 cursor-pointer"
+                              className="text-emerald-600 dark:text-emerald-400 hover:underline font-medium inline-flex items-center gap-1 pt-0.5 cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" /> View Receipt Screenshot
                             </button>
@@ -396,7 +398,7 @@ export default function BookingHistoryDrawer({
                                       log.reference_number
                                     )
                                   }
-                                  className="flex-1 neu-btn text-rose-600 py-2 text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-50"
+                                  className="flex-1 neu-btn text-rose-600 py-2 text-xs font-medium flex items-center justify-center gap-1 disabled:opacity-50"
                                 >
                                   <XCircle className="w-3.5 h-3.5" />
                                   {processingId === log.id ? 'Processing...' : 'Decline'}
@@ -412,7 +414,7 @@ export default function BookingHistoryDrawer({
                                       log.reference_number
                                     )
                                   }
-                                  className="flex-1 neu-btn-primary py-2 text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-50"
+                                  className="flex-1 neu-btn-primary py-2 text-xs font-medium flex items-center justify-center gap-1 disabled:opacity-50"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   {processingId === log.id ? 'Approving...' : 'Approve Payment'}
@@ -432,7 +434,7 @@ export default function BookingHistoryDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="neu-btn-primary w-full font-bold py-3 text-xs mt-4"
+          className="neu-btn-primary w-full font-medium py-3 text-xs mt-4"
         >
           Close
         </button>

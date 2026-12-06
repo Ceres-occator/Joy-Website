@@ -51,8 +51,16 @@ export async function updateSession(request: NextRequest) {
     );
   }
 
-  // Redirect unauthenticated browser visits to /admin/* to login page
-  if (pathname.startsWith('/admin') && !user) {
+  // Signed in is not enough for admin pages: the account must be on the admin allowlist.
+  // (The /api/admin routes check the allowlist themselves via requireAdminUser.)
+  let isAdmin = false;
+  if (user && pathname.startsWith('/admin')) {
+    const { data } = await supabase.rpc('is_admin');
+    isAdmin = data === true;
+  }
+
+  // Redirect visits to /admin/* by anyone who is not a signed-in admin to the login page
+  if (pathname.startsWith('/admin') && (!user || !isAdmin)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/admin-auth';
     return NextResponse.redirect(loginUrl);

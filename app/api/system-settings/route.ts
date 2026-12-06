@@ -76,7 +76,7 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Business and booking rules updated!',
+      message: 'Business and booking rules updated',
       settings: data,
     });
   } catch (err: any) {

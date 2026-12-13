@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SkeletonBox } from '@/components/ui/Skeleton';
+import SlotMark, { slotShading } from '@/components/booking/SlotMark';
 
 type Availability = Record<string, string[]>;
 
@@ -45,8 +46,8 @@ function shading(slots: string[]): string | undefined {
   const day = slots.includes('day');
   const evening = slots.includes('evening');
   if (day && evening) return undefined;
-  if (day) return 'linear-gradient(to bottom, var(--booked-fill) 50%, transparent 50%)';
-  if (evening) return 'linear-gradient(to top, var(--booked-fill) 50%, transparent 50%)';
+  if (day) return slotShading('day', 'var(--booked-fill)');
+  if (evening) return slotShading('evening', 'var(--booked-fill)');
   return undefined;
 }
 
@@ -258,25 +259,19 @@ export default function AvailabilityCalendar({
 
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-gray-300">
         <li className="flex items-center gap-2">
-          <span className="h-3.5 w-3.5 rounded-sm border border-gray-300 dark:border-gray-600" />
+          <SlotMark half="none" tone="booked" />
           Open
         </li>
         <li className="flex items-center gap-2">
-          <span
-            className="h-3.5 w-3.5 rounded-sm border border-gray-300 dark:border-gray-600"
-            style={{ backgroundImage: shading(['day']) }}
-          />
+          <SlotMark half="day" tone="booked" />
           Daytime taken
         </li>
         <li className="flex items-center gap-2">
-          <span
-            className="h-3.5 w-3.5 rounded-sm border border-gray-300 dark:border-gray-600"
-            style={{ backgroundImage: shading(['evening']) }}
-          />
+          <SlotMark half="evening" tone="booked" />
           Evening taken
         </li>
         <li className="flex items-center gap-2">
-          <span className="h-3.5 w-3.5 rounded-sm bg-[var(--booked-fill)]" />
+          <SlotMark half="full" tone="booked" />
           Fully booked
         </li>
       </ul>

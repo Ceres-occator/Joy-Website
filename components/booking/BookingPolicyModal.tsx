@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { formatCurrency } from '@/utils/formatters';
 
 interface BookingPolicyModalProps {
@@ -8,6 +9,7 @@ interface BookingPolicyModalProps {
   minDepositPercent?: number;
   forfeitureDays?: number;
   cateringRequiredAmount?: number;
+  cateringDeadlineDays?: number;
 }
 
 export default function BookingPolicyModal({
@@ -16,49 +18,55 @@ export default function BookingPolicyModal({
   minDepositPercent = 50,
   forfeitureDays = 7,
   cateringRequiredAmount = 10000,
+  cateringDeadlineDays = 7,
 }: BookingPolicyModalProps) {
   if (!activePopup) return null;
 
   const quickFaqs = [
     {
       q: 'How do I confirm my booking?',
-      a: `We require at least a ${minDepositPercent}% deposit via PayMongo (Chinabank, QR Ph, GCash, Maya, or Card) or manual transfer with receipt upload.`,
+      a: `Pay at least ${minDepositPercent}% of the total by GCash or bank transfer and send us the receipt. You can pay more, up to the full amount. Your date is held while we check the payment, and the booking is confirmed once we've verified it.`,
     },
     {
-      q: 'What is the cancellation and forfeiture policy?',
-      a: `If you cancel within ${forfeitureDays} days of your scheduled event or stay, your payment is forfeited and no refund is allowed.`,
+      q: 'Can I pay the rest later?',
+      a: 'Yes. Pay the balance any time from My Bookings with your booking code, or at check-in.',
+    },
+    {
+      q: 'What if I need to cancel?',
+      a: `Cancel more than ${forfeitureDays} days before your date and you can get back what you've paid, after our team reviews the request. Cancel within ${forfeitureDays} days and everything you've paid is forfeited.`,
     },
     {
       q: 'What is the rule for catering bookings?',
-      a: `If you choose the All-In Catering package, at least ${formatCurrency(
-        cateringRequiredAmount
-      )} must be paid at least 1 week (7 days) before your appointment, otherwise the catering arrangement is automatically flagged or cancelled.`,
+      a: `At least ${formatCurrency(cateringRequiredAmount)} must be paid and verified ${cateringDeadlineDays} days before the event, so we can prepare the food.`,
     },
     {
       q: 'Is there a security deposit at check-in?',
-      a: 'Yes. A refundable ₱3,000 cash security deposit is collected at check-in and returned in full at check-out if there are no property damages.',
+      a: 'Yes. A refundable ₱3,000 cash security deposit is collected at check-in and returned in full at check-out if there are no damages.',
     },
   ];
 
   return (
     <div
-      className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn"
+      className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 animate-fadeIn"
       onClick={onClose}
     >
       <div
-        className="neu-card p-6 sm:p-8 max-w-lg w-full max-h-[82vh] flex flex-col justify-between text-xs text-slate-700"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="policy-title"
+        className="neu-card p-6 sm:p-8 max-w-lg w-full max-h-[82vh] flex flex-col justify-between text-sm text-slate-700"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-300/60 pb-3 mb-4 shrink-0">
-          <h3 className="font-semibold text-slate-800 text-base">
-            {activePopup === 'faq' && 'Common Questions'}
-            {activePopup === 'terms' && 'Booking Rules & Cancellation Policy'}
-            {activePopup === 'privacy' && 'Privacy Policy'}
+          <h3 id="policy-title" className="font-semibold text-slate-800 text-base">
+            {activePopup === 'faq' && 'Common questions'}
+            {activePopup === 'terms' && 'Booking rules'}
+            {activePopup === 'privacy' && 'Privacy policy'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="neu-btn px-2.5 h-8 flex items-center justify-center font-medium text-slate-600"
+            className="neu-btn px-3 h-8 flex items-center justify-center text-sm font-medium text-slate-600"
           >
             Close
           </button>
@@ -67,13 +75,10 @@ export default function BookingPolicyModal({
         <div className="flex-1 overflow-y-auto pr-1 space-y-4 leading-relaxed">
           {activePopup === 'faq' && (
             <div className="space-y-3">
-              {quickFaqs.map((faq, idx) => (
-                <div key={idx} className="neu-inset p-4 space-y-2">
-                  <p className="font-medium text-slate-800 text-xs">
-                    <span className="text-emerald-600 mr-1">Q:</span>
-                    {faq.q}
-                  </p>
-                  <p className="text-slate-600 pl-4">{faq.a}</p>
+              {quickFaqs.map((faq) => (
+                <div key={faq.q} className="neu-inset p-4 space-y-1">
+                  <p className="font-medium text-slate-800">{faq.q}</p>
+                  <p className="text-slate-600">{faq.a}</p>
                 </div>
               ))}
             </div>
@@ -82,47 +87,58 @@ export default function BookingPolicyModal({
           {activePopup === 'terms' && (
             <div className="space-y-4">
               <div className="neu-inset p-4 space-y-2">
-                <h4 className="font-semibold text-slate-800">
-                  1. Deposit ({minDepositPercent}%) & Cancellation Forfeiture ({forfeitureDays} Days)
-                </h4>
+                <h4 className="font-semibold text-slate-800">Deposit and payments</h4>
                 <p className="text-slate-600">
-                  A minimum <strong>{minDepositPercent}% deposit</strong> is required to lock in your
-                  date. If you cancel within <strong>{forfeitureDays} days</strong> of your
-                  reservation date, your payment is strictly <strong>forfeited</strong> and no refund
-                  is allowed.
+                  Pay at least <strong>{minDepositPercent}% of the total</strong> to book, or more, up
+                  to the full amount. Your date is held while we check your payment. Pay the balance
+                  any time from My Bookings, or at check-in.
                 </p>
               </div>
 
               <div className="neu-inset p-4 space-y-2">
-                <h4 className="font-semibold text-slate-800">2. Catering Deadline Rule (1 Week Prior)</h4>
+                <h4 className="font-semibold text-slate-800">Cancellations</h4>
                 <p className="text-slate-600">
-                  For bookings with catering, a minimum payment of{' '}
-                  <strong>{formatCurrency(cateringRequiredAmount)}</strong> must be settled at least{' '}
-                  <strong>1 week (7 days)</strong> before your appointment. Unpaid catering
-                  arrangements are automatically flagged or cancelled.
+                  Cancel more than <strong>{forfeitureDays} days</strong> before your date and you can
+                  get back what you&apos;ve paid, after our team reviews the request. Cancel within{' '}
+                  <strong>{forfeitureDays} days</strong> and everything you&apos;ve paid is forfeited.
                 </p>
               </div>
 
               <div className="neu-inset p-4 space-y-2">
-                <h4 className="font-semibold text-slate-800">3. Guest Limits & Security Deposit</h4>
+                <h4 className="font-semibold text-slate-800">Catering</h4>
+                <p className="text-slate-600">
+                  At least <strong>{formatCurrency(cateringRequiredAmount)}</strong> must be paid and
+                  verified <strong>{cateringDeadlineDays} days</strong> before the event, so we can
+                  prepare the food.
+                </p>
+              </div>
+
+              <div className="neu-inset p-4 space-y-2">
+                <h4 className="font-semibold text-slate-800">Guest limits and security deposit</h4>
                 <p className="text-slate-600">
                   Only the declared number of guests may enter. A refundable{' '}
-                  <strong>₱3,000 cash security deposit</strong> and any remaining balance are
-                  collected upon check-in.
+                  <strong>₱3,000 cash security deposit</strong> is collected at check-in.
                 </p>
               </div>
+
+              <Link
+                href="/terms-and-conditions"
+                target="_blank"
+                className="inline-block text-sm font-medium text-slate-800 underline underline-offset-4"
+              >
+                Read the full terms
+              </Link>
             </div>
           )}
 
           {activePopup === 'privacy' && (
             <div className="neu-inset p-4 space-y-3">
               <p>
-                We respect your privacy and only collect the information needed to confirm your
-                reservation and send your official receipt:
+                We only collect what we need to confirm your booking and send your receipt:
               </p>
               <ul className="list-disc pl-5 space-y-1 text-slate-600">
-                <li>Your full name, phone number, and optional email address for SMS/Email receipts.</li>
-                <li>Valid ID and payment proof for manual transfers, or secure PayMongo checkout.</li>
+                <li>Your full name, phone number and, if you give it, your email address</li>
+                <li>A photo of a valid ID and your payment receipt, kept in a private folder</li>
               </ul>
             </div>
           )}
@@ -132,9 +148,9 @@ export default function BookingPolicyModal({
           <button
             type="button"
             onClick={onClose}
-            className="neu-btn-primary w-full font-medium py-2.5 text-xs"
+            className="neu-btn-primary w-full font-medium py-2.5 text-sm"
           >
-            Got It
+            Got it
           </button>
         </div>
       </div>

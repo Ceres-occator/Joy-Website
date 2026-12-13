@@ -5,9 +5,9 @@ import { createClient } from '@/utils/supabase/client';
 import { formatCurrency, formatPackageLabel, formatStatusLabel } from '@/utils/formatters';
 import type { BookingRecord, TimeSlot, VillaLookup } from '@/types';
 import WalkInModal from '@/components/admin/WalkInModal';
-import BusinessSummaryModal from '@/components/admin/BusinessSummaryModal';
+import Link from 'next/link';
 import { DashboardSkeleton } from '@/components/ui/Skeleton';
-import { Calendar, Home, Download } from 'lucide-react';
+import { Calendar, Home, Download, ChartLine } from 'lucide-react';
 
 export default function AdminDashboardPage() {
   const supabase = createClient();
@@ -17,7 +17,6 @@ export default function AdminDashboardPage() {
 
   const [loading, setLoading] = useState(true);
   const [showWalkinModal, setShowWalkinModal] = useState(false);
-  const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [selectedVillaId, setSelectedVillaId] = useState('');
@@ -119,18 +118,9 @@ export default function AdminDashboardPage() {
     return matchesVilla && matchesMonth;
   });
 
-  const totalGrossContractCost = filteredHistory.reduce(
-    (sum, item) => sum + (item.total_price || 0),
-    0
-  );
-
   const displayedRevenueCollected = filteredHistory.reduce((sum, item) => {
     // amount_paid only holds money an admin has verified
     return sum + Number(item.amount_paid || 0);
-  }, 0);
-
-  const displayedUnpaidReceivables = filteredHistory.reduce((sum, item) => {
-    return sum + Number(item.remaining_balance ?? Math.max(0, item.total_price - (item.amount_paid || 0)));
   }, 0);
 
   const displayedTotalCount = filteredHistory.length;
@@ -226,13 +216,12 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowSummaryModal(true)}
-            className="neu-btn px-4 py-2.5 text-xs font-medium text-emerald-700"
+          <Link
+            href="/admin/insights"
+            className="neu-btn inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-emerald-700"
           >
-            View Summary
-          </button>
+            <ChartLine className="w-3.5 h-3.5" strokeWidth={1.75} /> Insights
+          </Link>
           <button
             type="button"
             onClick={() => setShowWalkinModal(true)}
@@ -468,20 +457,6 @@ export default function AdminDashboardPage() {
         onSuccess={loadDashboardData}
       />
 
-      <BusinessSummaryModal
-        isOpen={showSummaryModal}
-        filterVilla={filterVilla}
-        filterMonth={filterMonth}
-        totalGrossContractCost={totalGrossContractCost}
-        displayedRevenueCollected={displayedRevenueCollected}
-        displayedUnpaidReceivables={displayedUnpaidReceivables}
-        displayedTotalCount={displayedTotalCount}
-        displayedEventCount={displayedEventCount}
-        displayedAccommodationCount={displayedAccommodationCount}
-        displayedWithCateringCount={displayedWithCateringCount}
-        displayedVenueOnlyCount={displayedVenueOnlyCount}
-        onClose={() => setShowSummaryModal(false)}
-      />
     </section>
   );
 }

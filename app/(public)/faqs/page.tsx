@@ -47,7 +47,7 @@ export default function PublicFAQsPage() {
 
   if (loading) {
     return (
-      <main className="max-w-3xl mx-auto font-sans space-y-10" aria-busy="true">
+      <div className="max-w-3xl mx-auto font-sans space-y-10" aria-busy="true">
         <div className="space-y-3">
           <SkeletonBox className="h-4 w-24" />
           <SkeletonBox className="h-10 w-80 max-w-full" />
@@ -58,12 +58,12 @@ export default function PublicFAQsPage() {
             <SkeletonBox key={i} className="h-12 w-full" />
           ))}
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="max-w-3xl mx-auto font-sans space-y-12 animate-fadeIn">
+    <div className="max-w-3xl mx-auto font-sans space-y-12 animate-fadeIn">
       <div className="space-y-3">
         <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
           Frequently asked questions
@@ -113,6 +113,6 @@ export default function PublicFAQsPage() {
           })}
         </div>
       )}
-    </main>
+    </div>
   );
 }

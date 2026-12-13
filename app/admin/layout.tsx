@@ -12,10 +12,13 @@ import {
   Sliders,
   HelpCircle,
   LogOut,
+  ChartLine,
 } from 'lucide-react';
 
-const ADMIN_NAV_LINKS = [
+const ADMIN_NAV_LINKS: { href: string; label: string; icon: typeof LayoutDashboard; mobile?: boolean }[] = [
   { href: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
+  // Desktop sidebar only; on phones it opens from the Overview page so the bottom bar keeps six tabs
+  { href: '/admin/insights', label: 'Insights', icon: ChartLine, mobile: false },
   { href: '/admin/bookings', label: 'Bookings', icon: CheckSquare },
   { href: '/admin/manage-rooms', label: 'Villas & Rates', icon: Home },
   { href: '/admin/calendar', label: 'Calendar', icon: Calendar },
@@ -117,7 +120,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-[#0a0e15]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
       >
         <div className="flex items-stretch justify-around h-16">
-          {ADMIN_NAV_LINKS.map((link) => {
+          {ADMIN_NAV_LINKS.filter((link) => link.mobile !== false).map((link) => {
             const active = isActive(link.href);
             const Icon = link.icon;
             return (

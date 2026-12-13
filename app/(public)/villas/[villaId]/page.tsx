@@ -206,7 +206,7 @@ export default function VillaDetailPage() {
     </section>
 
     {/* Phones: one tap to the booking form from anywhere on the page */}
-    <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-[#0a0e15]/95 backdrop-blur-md px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+    <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 dark:border-gray-800 bg-[var(--surface-bg)] px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
       <div className="mx-auto max-w-md flex items-center justify-between gap-4">
         <p className="min-w-0 truncate text-sm font-medium text-gray-900 dark:text-gray-100">{villa.name}</p>
         <a href="#book" className="neu-btn-primary shrink-0 px-5 py-3 text-sm">

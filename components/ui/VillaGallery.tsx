@@ -150,7 +150,7 @@ export default function VillaGallery({ villaName, images }: VillaGalleryProps) {
                 aria-label={`Show photo ${idx + 1}`}
                 className={`relative h-14 w-20 rounded-md overflow-hidden shrink-0 transition-colors ${
                   activeIndex === idx
-                    ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-[#0a0e15]'
+                    ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-[var(--surface-bg)]'
                     : 'opacity-60 hover:opacity-100'
 }`}
               >

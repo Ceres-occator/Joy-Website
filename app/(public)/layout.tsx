@@ -21,12 +21,12 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
   const inBookingFlow = pathname.startsWith('/villas/');
 
   return (
-    <div className="min-h-screen flex flex-col neu-bg text-slate-800 font-sans antialiased">
+    <div className="public-site min-h-screen flex flex-col neu-bg text-gray-800 font-sans antialiased">
       {/* Top Header: flat bar with a hairline, no boxes */}
-      <header className="sticky top-0 z-40 border-b border-gray-200 dark:border-gray-800 bg-white/85 dark:bg-[#0a0e15]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-gray-200 dark:border-gray-800 bg-[var(--surface-bg)]">
         <div className="mx-auto max-w-6xl px-4 md:px-8 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex flex-col justify-center leading-tight min-w-0">
-            <span className="text-sm sm:text-base font-medium tracking-tight text-gray-900 dark:text-gray-100 truncate">
+            <span className="text-sm sm:text-base font-medium text-gray-900 dark:text-gray-100 truncate">
               Joy&apos;s Events and Party Place
             </span>
             <span className="hidden sm:block text-xs text-gray-600 dark:text-gray-300">
@@ -67,7 +67,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       {!inBookingFlow && (
       <nav
         aria-label="Main"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-[#0a0e15]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 dark:border-gray-800 bg-[var(--surface-bg)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="flex items-stretch justify-around h-16 max-w-md mx-auto">
           {PUBLIC_NAV_ITEMS.map((item) => {

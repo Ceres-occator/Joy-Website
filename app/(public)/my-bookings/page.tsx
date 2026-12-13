@@ -37,6 +37,7 @@ import FloatingInput from '@/components/ui/FloatingInput';
 import PhoneInput from '@/components/ui/PhoneInput';
 import { SkeletonBox } from '@/components/ui/Skeleton';
 import UploadField from '@/components/booking/UploadField';
+import SlotMark, { slotHalf } from '@/components/booking/SlotMark';
 
 const LAST_REF_KEY = 'joy:lastBookingRef';
 
@@ -426,20 +427,20 @@ function GuestPortalContent() {
   // ---------------------------------------------------------------- loading
   if (loading && !booking) {
     return (
-      <main className="max-w-5xl mx-auto px-2 sm:px-4 py-8 space-y-4" aria-busy="true">
+      <div className="max-w-5xl mx-auto px-2 sm:px-4 py-8 space-y-4" aria-busy="true">
         <SkeletonBox className="h-24 w-full" />
         <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
           <SkeletonBox className="h-72 w-full" />
           <SkeletonBox className="h-56 w-full" />
         </div>
-      </main>
+      </div>
     );
   }
 
   // ---------------------------------------------------------------- lookup
   if (!booking) {
     return (
-      <main className="max-w-md mx-auto px-0 py-12 space-y-6 animate-fadeIn">
+      <div className="max-w-md mx-auto px-0 py-12 space-y-6 animate-fadeIn">
         <div className="space-y-2">
           <h2 className="text-3xl font-semibold text-gray-900 dark:text-gray-100">Find your booking</h2>
           <p className="text-base text-gray-600 dark:text-gray-300 leading-relaxed">
@@ -502,7 +503,7 @@ function GuestPortalContent() {
           </a>{' '}
           with your name and date and we&apos;ll send it again.
         </p>
-      </main>
+      </div>
     );
   }
 
@@ -520,7 +521,7 @@ function GuestPortalContent() {
 
   // ---------------------------------------------------------------- booking
   return (
-    <main className="max-w-5xl mx-auto px-2 sm:px-4 py-8 space-y-6 animate-fadeIn">
+    <div className="max-w-5xl mx-auto px-2 sm:px-4 py-8 space-y-6 animate-fadeIn">
       {justReceived && !isClosed && (
         <section className="neu-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-5 justify-between">
           <div className="flex items-start gap-3">
@@ -576,7 +577,10 @@ function GuestPortalContent() {
             <h2 className="text-2xl sm:text-3xl font-semibold text-gray-900 dark:text-gray-100">
               {booking.villas?.name || 'Your booking'}
             </h2>
-            <p className="text-base text-gray-600 dark:text-gray-300">{dateLine}</p>
+            <p className="flex items-center gap-2 text-base text-gray-600 dark:text-gray-300">
+              <SlotMark half={slotHalf(booking.slot_assignment, booking.package_option === 'accommodation_only')} />
+              {dateLine}
+            </p>
           </div>
           <button
             type="button"
@@ -1023,7 +1027,7 @@ function GuestPortalContent() {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 

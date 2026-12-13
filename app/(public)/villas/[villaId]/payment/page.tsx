@@ -18,6 +18,7 @@ import { CONTACT } from '@/utils/contact';
 import type { PaymentSetting, SystemSettings } from '@/types';
 import BookingSteps from '@/components/booking/BookingSteps';
 import UploadField from '@/components/booking/UploadField';
+import SlotMark, { slotHalf } from '@/components/booking/SlotMark';
 import FloatingInput from '@/components/ui/FloatingInput';
 import { PaymentPageSkeleton, SkeletonBox } from '@/components/ui/Skeleton';
 
@@ -327,7 +328,10 @@ function PaymentPageContent() {
               <h2 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-gray-100">
                 Pay and send your receipt
               </h2>
-              <p className="text-sm text-gray-600 dark:text-gray-300">{summaryLine}</p>
+              <p className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                <SlotMark half={slotHalf(timeSlot, packageOption === 'accommodation_only')} />
+                {summaryLine}
+              </p>
             </div>
             <div className="sm:text-right">
               <p className="text-sm text-gray-600 dark:text-gray-300">Total</p>

@@ -59,6 +59,96 @@ html.dark {
   color-scheme: dark;
 }
 
+/* Public site: neutrals warmed a touch, toward sun-warmed pool tile instead of cold grey.
+   Tailwind's gray-* and slate-* classes read these variables, so every existing class follows.
+   The admin panel sits outside .public-site and keeps the plain grey. */
+.public-site {
+  --color-gray-50: #fafaf9;
+  --color-gray-100: #f5f4f2;
+  --color-gray-200: #e8e5e1;
+  --color-gray-300: #d7d3ce;
+  --color-gray-400: #a9a29b;
+  --color-gray-500: #78716a;
+  --color-gray-600: #58524c;
+  --color-gray-700: #45403b;
+  --color-gray-800: #2b2723;
+  --color-gray-900: #1d1a17;
+  --color-gray-950: #0e0c0a;
+  --color-slate-50: #fafaf9;
+  --color-slate-100: #f5f4f2;
+  --color-slate-200: #e8e5e1;
+  --color-slate-300: #d7d3ce;
+  --color-slate-400: #a9a29b;
+  --color-slate-500: #78716a;
+  --color-slate-600: #58524c;
+  --color-slate-700: #45403b;
+  --color-slate-800: #2b2723;
+  --color-slate-900: #1d1a17;
+  --color-slate-950: #0e0c0a;
+
+  --background: #fbfaf8;
+  --foreground: #1d1a17;
+  --surface-bg: #fbfaf8;
+  --surface-card: #ffffff;
+  --surface-muted: #f4f2ee;
+  --surface-input: #ffffff;
+  --border-color: #e8e5e1;
+  --border-subtle: #f0eeea;
+  --text-primary: #1d1a17;
+  --text-secondary: #45403b;
+  --text-muted: #78716a;
+  --skeleton-base: #efece8;
+  --skeleton-highlight: #f7f5f2;
+  --booked-fill: #e6e1da;
+}
+
+html.dark .public-site {
+  --background: #141311;
+  --foreground: #f3f0eb;
+  --surface-bg: #141311;
+  --surface-card: #1b1a17;
+  --surface-muted: #23211e;
+  --surface-input: #181614;
+  --border-color: #2f2c28;
+  --border-subtle: #23211e;
+  --text-primary: #f3f0eb;
+  --text-secondary: #d7d3ce;
+  --text-muted: #a9a29b;
+  --skeleton-base: #23211e;
+  --skeleton-highlight: #2f2c28;
+  --booked-fill: #37332e;
+}
+
+/* Admin Insights chart. The two series colours pass the dataviz validator in both modes
+   (lightness band, chroma, colourblind and normal-vision separation, 3:1 against the card). */
+.viz {
+  --viz-value: #257de0;
+  --viz-collected: #047857;
+  --viz-grid: #e9ebef;
+  --viz-ref: #6b7280;
+  --viz-surface: var(--surface-card);
+  --viz-bar: #4b5563;
+  --viz-track: #eef0f3;
+  --viz-ahead: rgba(107, 114, 128, 0.06);
+}
+html.dark .viz {
+  --viz-value: #338ced;
+  --viz-collected: #10b981;
+  --viz-grid: #1e2633;
+  --viz-ref: #9ca3af;
+  --viz-bar: #cbd5e1;
+  --viz-track: #1a2230;
+  --viz-ahead: rgba(148, 163, 184, 0.07);
+}
+
+/* Overscroll and the area behind short pages match the public page colour */
+body:has(.public-site) {
+  background: #fbfaf8;
+}
+html.dark body:has(.public-site) {
+  background: #141311;
+}
+
 /* Overriding Tailwind's radius scale makes every existing rounded-* class
    follow the new, tighter corners. rounded-full is left alone (pills, avatars). */
 @theme {
@@ -374,6 +464,22 @@ html.dark .text-rose-700 { color: #fda4af; }
 html.dark .text-indigo-700 { color: #a5b4fc; }
 html.dark .text-amber-700 { color: #fcd34d; }
 html.dark .text-sky-700 { color: #7dd3fc; }
+
+/* The same harmonization on the public site, in the warm ramp */
+html.dark .public-site .text-slate-900,
+html.dark .public-site .text-slate-800,
+html.dark .public-site .text-gray-900,
+html.dark .public-site .text-gray-800 { color: #f3f0eb; }
+html.dark .public-site .text-slate-700,
+html.dark .public-site .text-gray-700 { color: #e8e5e1; }
+html.dark .public-site .text-slate-600,
+html.dark .public-site .text-gray-600 { color: #d7d3ce; }
+html.dark .public-site .text-slate-500,
+html.dark .public-site .text-slate-400,
+html.dark .public-site .text-gray-500,
+html.dark .public-site .text-gray-400 { color: #a9a29b; }
+html.dark .public-site .bg-slate-100,
+html.dark .public-site .bg-gray-100 { background-color: #23211e; }
 
 /* Browser surfaces follow the palette too */
 ::selection {

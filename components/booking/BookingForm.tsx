@@ -8,6 +8,7 @@ import { calculateNights, getDayGroup } from '@/utils/dateHelpers';
 import { formatCurrency, formatEventDate, formatSlotLabel } from '@/utils/formatters';
 import AvailabilityCalendar from './AvailabilityCalendar';
 import BookingSteps from './BookingSteps';
+import SlotMark, { slotHalf } from './SlotMark';
 import { calculateBookingPrice, getVillaPricingRules } from '@/utils/pricing';
 import type {
   BookingPurpose,
@@ -611,7 +612,10 @@ export default function BookingForm({
                               : 'border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-200 hover:border-gray-400'
                           } ${taken ? 'opacity-60 line-through' : ''}`}
                         >
-                          <span className="block font-medium">{slot === 'day' ? 'Daytime' : 'Evening'}</span>
+                          <span className="flex items-center gap-2 font-medium">
+                            <SlotMark half={slot} tone={taken ? 'booked' : 'accent'} />
+                            {slot === 'day' ? 'Daytime' : 'Evening'}
+                          </span>
                           <span className="block text-xs text-gray-600 dark:text-gray-300">
                             {taken ? 'Already booked' : slot === 'day' ? '8 AM to 5 PM' : '6 PM to 7 AM'}
                           </span>
@@ -907,7 +911,8 @@ export default function BookingForm({
               )}
               <div className="flex justify-between">
                 <span className="text-slate-500">When</span>
-                <span className="font-medium text-slate-800">
+                <span className="inline-flex items-center gap-2 font-medium text-slate-800 text-right">
+                  <SlotMark half={slotHalf(timeSlot, bookingPurpose !== 'events')} />
                   {bookingPurpose === 'events'
                     ? `${formatEventDate(eventDate)}, ${formatSlotLabel(timeSlot)}`
                     : `${formatEventDate(checkInDate)} to ${formatEventDate(checkOutDate)} (${nightsCount} night${
@@ -1176,6 +1181,7 @@ export default function BookingForm({
         minDepositPercent={minDepositPercent}
         forfeitureDays={systemSettings.forfeiture_days}
         cateringRequiredAmount={systemSettings.catering_required_amount}
+        cateringDeadlineDays={systemSettings.catering_deadline_days}
       />
     </div>
   );

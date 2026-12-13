@@ -17,6 +17,8 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const isActive = (path: string) =>
     path === '/' ? pathname === '/' : pathname.startsWith(path);
+  // Villa and payment pages have their own sticky booking bar; the tab bar would compete with it
+  const inBookingFlow = pathname.startsWith('/villas/');
 
   return (
     <div className="min-h-screen flex flex-col neu-bg text-slate-800 font-sans antialiased">
@@ -28,7 +30,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
               Joy&apos;s Events and Party Place
             </span>
             <span className="hidden sm:block text-xs text-gray-600 dark:text-gray-300">
-              Find your next stay
+              Private villas in Ma-a, Davao City
             </span>
           </Link>
 
@@ -62,6 +64,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <main className="flex-1 px-4 md:px-8 py-8 md:py-12 pb-28 md:pb-16">{children}</main>
 
       {/* Mobile Bottom Tab Bar: full width, flat */}
+      {!inBookingFlow && (
       <nav
         aria-label="Main"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-[#0a0e15]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
@@ -90,6 +93,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           })}
         </div>
       </nav>
+      )}
     </div>
   );
 }

@@ -13,6 +13,16 @@ import { enforceRateLimit, RATE_LIMIT_PROFILES } from '@/utils/rateLimit';
 import { computeAuthoritativeBookingPrice } from '@/utils/serverPricing';
 import type { PackageOption, TimeSlot } from '@/types';
 
+type PaymentRow = {
+  id: string | number;
+  phase: string | null;
+  payment_channel: string | null;
+  amount: number | string | null;
+  reference_number: string | null;
+  status: string | null;
+  created_at: string;
+};
+
 const ChangeRequestSchema = z.object({
   action: z.literal('change_request'),
   bookingId: z.string().trim().uuid('Valid Booking UUID is required.'),
@@ -466,14 +476,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Every payment the guest has sent, so a top-up waiting for review is visible to them.
+    // Receipt paths and account names stay server-side.
+    const { data: payments } = await supabase
+      .from('payment_transactions')
+      .select('id, phase, payment_channel, amount, reference_number, status, created_at')
+      .eq('booking_id', booking.id)
+      .order('created_at', { ascending: true });
+
     return NextResponse.json({
       success: true,
       booking,
+      payments: ((payments || []) as PaymentRow[]).map((p) => ({
+        id: p.id,
+        phase: p.phase,
+        channel: p.payment_channel,
+        amount: Number(p.amount) || 0,
+        // Last 4 characters only: enough to recognise, not enough to reuse
+        referenceTail: p.reference_number ? String(p.reference_number).slice(-4) : null,
+        status: p.status,
+        createdAt: p.created_at,
+      })),
     });
   } catch (err: any) {
     console.error('Guest lookup API error:', err);
     return NextResponse.json(
-      { error: err.message || 'Could not look up your booking right now.' },
+      { error: 'We could not look up your booking right now. Please try again in a minute.' },
       { status: 500 }
     );
   }

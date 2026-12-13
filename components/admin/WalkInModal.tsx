@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import type { VillaLookup } from '@/types';
 import BookingForm from '@/components/booking/BookingForm';
-import AvailabilityCalendar from '@/components/booking/AvailabilityCalendar';
 
 interface WalkInModalProps {
   isOpen: boolean;
@@ -85,11 +84,8 @@ export default function WalkInModal({
 
         {/* Unified Public Booking Flow + Live Availability Calendar */}
         {activeVilla.id && (
-          <div className="grid gap-6 lg:grid-cols-12 items-start">
-            <div className="lg:col-span-5">
-              <AvailabilityCalendar villaId={activeVilla.id} />
-            </div>
-            <div className="lg:col-span-7">
+          <div className="mx-auto max-w-xl">
+            <div>
               <BookingForm
                 key={activeVilla.id}
                 villaId={activeVilla.id}

@@ -8,7 +8,6 @@ import { createClient } from '@/utils/supabase/client';
 import { parseVillaImages } from '@/utils/formatters';
 import type { PackageRow, RateTierRow, Villa } from '@/types';
 import BookingForm from '@/components/booking/BookingForm';
-import AvailabilityCalendar from '@/components/booking/AvailabilityCalendar';
 import VillaGallery from '@/components/ui/VillaGallery';
 import { SkeletonBox, MapSkeleton } from '@/components/ui/Skeleton';
 
@@ -110,23 +109,28 @@ export default function VillaDetailPage() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl w-full grid gap-12 lg:grid-cols-[1fr_420px] items-start animate-fadeIn font-sans">
-      {/* Left column: gallery, details, calendar, map */}
-      <div className="space-y-12 w-full min-w-0">
+    <>
+    {/* Phones: details, then the booking form, then the map. Desktop: form sticks in the right column. */}
+    <section className="mx-auto max-w-6xl w-full grid gap-12 lg:grid-cols-[1fr_420px] lg:grid-rows-[auto_1fr] items-start animate-fadeIn font-sans">
+      <div className="space-y-12 w-full min-w-0 lg:col-start-1">
         <VillaGallery villaName={villa.name} images={imagesAlbum} />
 
         {/* Villa info: plain section, no box */}
         <div className="space-y-8">
           <div className="space-y-3">
-            {villa.category_type && villa.category_type.length > 0 && (
-              <p className="eyebrow">{villa.category_type.join('  /  ')}</p>
-            )}
-
             <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
               {villa.name}
             </h2>
 
-            <p className="text-base text-gray-600 dark:text-gray-300 leading-relaxed max-w-2xl">
+            {villa.category_type && villa.category_type.length > 0 && (
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                {villa.category_type
+                  .map((c: string) => (c.toLowerCase() === 'accommodation' ? 'Overnight stays' : c))
+                  .join(' · ')}
+              </p>
+            )}
+
+            <p className="text-base text-gray-600 dark:text-gray-300 leading-relaxed max-w-[65ch]">
               {villa.description}
             </p>
           </div>
@@ -169,15 +173,21 @@ export default function VillaDetailPage() {
             </div>
           )}
         </div>
+      </div>
 
-        {/* Availability Calendar */}
-        <div className="border-t border-gray-200 dark:border-gray-800 pt-10 space-y-5">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-            Available dates
-          </h3>
-          <AvailabilityCalendar villaId={villa.id} />
-        </div>
+      {/* Booking form: second on phones, right column on desktop. The calendar inside it picks the date. */}
+      <div id="book" className="w-full scroll-mt-20 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 lg:pb-12">
+        <BookingForm
+          villaId={villa.id}
+          villaTitle={villa.name}
+          categoryType={villa.category_type || []}
+          initialMinDepositPercent={Number(villa.min_deposit_percent ?? 50)}
+          initialPackages={initialPackages}
+          initialRateTiers={initialRateTiers}
+        />
+      </div>
 
+      <div className="w-full min-w-0 lg:col-start-1">
         {/* OpenFreeMap Interactive Location */}
         <div className="border-t border-gray-200 dark:border-gray-800 pt-10 space-y-5">
           <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
@@ -193,18 +203,17 @@ export default function VillaDetailPage() {
           />
         </div>
       </div>
-
-      {/* Right column: sticky booking form */}
-      <div className="w-full lg:sticky lg:top-24 pb-12">
-        <BookingForm
-          villaId={villa.id}
-          villaTitle={villa.name}
-          categoryType={villa.category_type || []}
-          initialMinDepositPercent={Number(villa.min_deposit_percent ?? 50)}
-          initialPackages={initialPackages}
-          initialRateTiers={initialRateTiers}
-        />
-      </div>
     </section>
+
+    {/* Phones: one tap to the booking form from anywhere on the page */}
+    <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-[#0a0e15]/95 backdrop-blur-md px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+      <div className="mx-auto max-w-md flex items-center justify-between gap-4">
+        <p className="min-w-0 truncate text-sm font-medium text-gray-900 dark:text-gray-100">{villa.name}</p>
+        <a href="#book" className="neu-btn-primary shrink-0 px-5 py-3 text-sm">
+          Check dates
+        </a>
+      </div>
+    </div>
+    </>
   );
 }

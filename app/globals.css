@@ -18,9 +18,13 @@
   --text-muted: #64748b;
   --skeleton-base: #eceef1;
   --skeleton-highlight: #f6f7f9;
-  --accent: #059669;
-  --accent-hover: #047857;
-  --accent-soft: rgba(5, 150, 105, 0.08);
+  /* #047857 keeps white text at 5.5:1 (the old #059669 was 3.8:1) */
+  --accent: #047857;
+  --accent-hover: #065f46;
+  --accent-fill: #047857;
+  --accent-fill-hover: #065f46;
+  --accent-soft: rgba(4, 120, 87, 0.08);
+  --booked-fill: #e2e5ea;
 
   /* Small, consistent corner radii */
   --r-xs: 3px;
@@ -45,9 +49,13 @@ html.dark {
   --text-muted: #94a3b8;
   --skeleton-base: #1a2230;
   --skeleton-highlight: #263041;
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.12);
+  /* Text, outlines and focus use the light green; filled buttons keep the deep green so white text passes */
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-fill: #047857;
+  --accent-fill-hover: #059669;
+  --accent-soft: rgba(52, 211, 153, 0.12);
+  --booked-fill: #263041;
   color-scheme: dark;
 }
 
@@ -67,6 +75,10 @@ html.dark {
   --font-weight-bold: 600;
   --font-weight-extrabold: 600;
   --font-weight-black: 600;
+
+  /* Tailwind v4's emerald-600 (#009966) fails 4.5:1 as text on white and under white text.
+     Pointing it at emerald-700 fixes every bg-emerald-600 / text-emerald-600 at once. */
+  --color-emerald-600: #047857;
 }
 
 @theme inline {
@@ -201,7 +213,7 @@ body {
 
 /* Primary button: flat accent fill. */
 .neu-btn-primary {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #ffffff;
   border: 1px solid transparent;
   border-radius: var(--r-md);
@@ -212,7 +224,7 @@ body {
 }
 
 .neu-btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
 }
 
 .neu-btn-primary:active:not(:disabled) {
@@ -338,8 +350,40 @@ html.dark .text-gray-400 {
   color: #9ca3af;
 }
 
-html.dark .text-emerald-700 {
+html.dark .text-emerald-700,
+html.dark .text-emerald-600 {
   color: #34d399;
+}
+
+/* Light-only tints that otherwise glow in dark mode (status chips, error boxes) */
+html.dark .bg-red-50 { background-color: rgba(239, 68, 68, 0.12); }
+html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.12); }
+html.dark .bg-emerald-50 { background-color: rgba(52, 211, 153, 0.1); }
+html.dark .bg-emerald-100 { background-color: rgba(52, 211, 153, 0.14); }
+html.dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.16); }
+html.dark .bg-indigo-100 { background-color: rgba(129, 140, 248, 0.16); }
+html.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.16); }
+html.dark .bg-sky-100 { background-color: rgba(56, 189, 248, 0.16); }
+html.dark .bg-slate-100,
+html.dark .bg-gray-100 { background-color: #1a2230; }
+html.dark .border-red-200 { border-color: rgba(239, 68, 68, 0.35); }
+html.dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.35); }
+html.dark .border-emerald-200 { border-color: rgba(52, 211, 153, 0.3); }
+html.dark .text-red-700 { color: #fca5a5; }
+html.dark .text-rose-700 { color: #fda4af; }
+html.dark .text-indigo-700 { color: #a5b4fc; }
+html.dark .text-amber-700 { color: #fcd34d; }
+html.dark .text-sky-700 { color: #7dd3fc; }
+
+/* Browser surfaces follow the palette too */
+::selection {
+  background: rgba(4, 120, 87, 0.18);
+}
+html.dark ::selection {
+  background: rgba(52, 211, 153, 0.25);
+}
+:root {
+  accent-color: var(--accent-fill);
 }
 
 html.dark .border-slate-300\/60,

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "app/(public)/layout.tsx"
+        ],
+        "createdAt": "2026-12-13T11:20:50.273Z",
+        "reason": "Claude triage: the emerald bg is a 2px after: underline on the active nav link, not behind the gray text"
+      }
+    ]
+  }
+}

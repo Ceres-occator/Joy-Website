@@ -1,99 +1,33 @@
 'use client';
 
-import { Suspense, useState, useRef, useEffect, useMemo } from 'react';
+import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { useSearchParams, useRouter, useParams } from 'next/navigation';
-import {
-  Key,
-  AlertTriangle,
-  CreditCard,
-  QrCode,
-  ShieldCheck,
-  CheckCircle2,
-  Smartphone,
-} from 'lucide-react';
+import { CreditCard, MessageCircle, QrCode, ShieldCheck, Smartphone } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { getAttachmentUrl, uploadBookingAttachment } from '@/utils/attachments';
-import { formatCurrency } from '@/utils/formatters';
+import { formatCurrency, formatEventDate, formatSlotLabel } from '@/utils/formatters';
+import {
+  accountChannelValue,
+  accountLabel,
+  customerPaymentAccounts,
+  isGcashAccount,
+  referenceHint,
+} from '@/utils/paymentAccounts';
+import { CONTACT } from '@/utils/contact';
 import type { PaymentSetting, SystemSettings } from '@/types';
-import BookingRef from '@/components/ui/BookingRef';
+import BookingSteps from '@/components/booking/BookingSteps';
+import UploadField from '@/components/booking/UploadField';
 import FloatingInput from '@/components/ui/FloatingInput';
 import { PaymentPageSkeleton, SkeletonBox } from '@/components/ui/Skeleton';
 
-const DEFAULT_MANUAL_CHANNELS: PaymentSetting[] = [
-  {
-    id: 'gcash',
-    provider_name: 'GCash',
-    account_name: "Joy's Events & Party Place",
-    account_number: '0917-000-0000',
-    qr_file_path: null,
-    qrUrl: null,
-  },
-  {
-    id: 'visa',
-    provider_name: 'Visa / Bank Transfer',
-    account_name: "Joy's Events & Party Place",
-    account_number: '0000-0000-0000',
-    qr_file_path: null,
-    qrUrl: null,
-  },
-];
-
-function mergeManualGateways(dbRows: PaymentSetting[]): PaymentSetting[] {
-  const result: PaymentSetting[] = [];
-  const usedIds = new Set<string>();
-
-  // 1. Ensure GCash is always first
-  const gcashMatch = dbRows.find(
-    (r) =>
-      r.id?.toLowerCase().includes('gcash') ||
-      r.provider_name?.toLowerCase().includes('gcash')
-  );
-  if (gcashMatch) {
-    result.push({
-      ...gcashMatch,
-      provider_name: gcashMatch.provider_name || 'GCash',
-    });
-    usedIds.add(gcashMatch.id);
-  } else {
-    result.push(DEFAULT_MANUAL_CHANNELS[0]);
-    usedIds.add('gcash');
-  }
-
-  // 2. Ensure Visa / Bank Transfer is always second
-  const visaOrBankMatch = dbRows.find(
-    (r) =>
-      !usedIds.has(r.id) &&
-      (r.id?.toLowerCase().includes('visa') ||
-        r.id?.toLowerCase().includes('bank') ||
-        r.id?.toLowerCase().includes('bdo') ||
-        r.provider_name?.toLowerCase().includes('visa') ||
-        r.provider_name?.toLowerCase().includes('bank') ||
-        r.provider_name?.toLowerCase().includes('bdo'))
-  );
-  if (visaOrBankMatch) {
-    const label = visaOrBankMatch.provider_name?.toLowerCase().includes('visa')
-      ? visaOrBankMatch.provider_name
-      : `Visa / ${visaOrBankMatch.provider_name || 'Bank Transfer'}`;
-    result.push({
-      ...visaOrBankMatch,
-      provider_name: label,
-    });
-    usedIds.add(visaOrBankMatch.id);
-  } else {
-    result.push(DEFAULT_MANUAL_CHANNELS[1]);
-    usedIds.add('visa');
-  }
-
-  // 3. Append any additional configured manual accounts
-  for (const row of dbRows) {
-    if (!usedIds.has(row.id)) {
-      result.push(row);
-      usedIds.add(row.id);
-    }
-  }
-
-  return result;
+/** Remembered per booking draft so a refresh or Back after submitting can't send it twice. */
+const LAST_REF_KEY = 'joy:lastBookingRef';
+function draftKey(parts: string[]) {
+  return `joy:submitted:${parts.join('|')}`;
 }
+
+type MissingItem = { key: string; label: string };
 
 function PaymentPageContent() {
   const router = useRouter();
@@ -102,14 +36,12 @@ function PaymentPageContent() {
 
   const villaId = params.villaId as string;
 
-  const villaTitle = searchParams.get('villaTitle') || 'Selected Villa';
+  const villaTitle = searchParams.get('villaTitle') || 'Selected villa';
   const fullName = searchParams.get('fullName') || '';
   const phone = searchParams.get('phone') || '';
   const email = searchParams.get('email') || '';
   const eventDate = searchParams.get('eventDate') || '';
   const timeSlot = searchParams.get('timeSlot') || 'day';
-  // Only a placeholder while the server price loads; the server's price is what gets charged.
-  const urlPriceHint = Number(searchParams.get('price') || 0);
 
   const paxCount = searchParams.get('paxCount') || '1';
   const selectedBasePaxTier = Number(searchParams.get('selectedBasePaxTier') || '0');
@@ -117,6 +49,8 @@ function PaymentPageContent() {
   const packageOption = searchParams.get('packageOption') || 'accommodation_only';
   const includeOvernight = searchParams.get('includeOvernight') === 'true';
   const overnightPaxCount = Number(searchParams.get('overnightPaxCount') || '0');
+
+  const submittedKey = draftKey([villaId, eventDate, timeSlot, phone]);
 
   const [accountName, setAccountName] = useState(fullName);
   const [referenceNumber, setReferenceNumber] = useState('');
@@ -129,83 +63,79 @@ function PaymentPageContent() {
     requiredDepositAmount: number;
   } | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
-  const [selectedChannel, setSelectedChannel] = useState<string>('gcash');
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
 
-  const [liveGateways, setLiveGateways] = useState<PaymentSetting[]>(DEFAULT_MANUAL_CHANNELS);
-  const [fetchingGateways, setFetchingGateways] = useState(true);
-  const [villaMinDepositPercent, setVillaMinDepositPercent] = useState<number>(
-    Number(searchParams.get('minDepositPercent') || 50)
-  );
-  const [systemSettings, setSystemSettings] = useState<SystemSettings>({
-    id: 'default',
-    min_deposit_percent: 50,
+  const [accounts, setAccounts] = useState<PaymentSetting[]>([]);
+  const [selectedAccountId, setSelectedAccountId] = useState<string>('');
+  const [loadingAccounts, setLoadingAccounts] = useState(true);
+  const [systemSettings, setSystemSettings] = useState<Pick<
+    SystemSettings,
+    'forfeiture_days' | 'catering_required_amount' | 'catering_deadline_days'
+  >>({
     forfeiture_days: 7,
     catering_required_amount: 10000,
     catering_deadline_days: 7,
-    catering_auto_action: 'flagged_unpaid',
-    admin_alert_phone: null,
-    admin_alert_email: null,
   });
 
-  const receiptInputRef = useRef<HTMLInputElement>(null);
-  const idInputRef = useRef<HTMLInputElement>(null);
-
   const [submitting, setSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [triedSubmit, setTriedSubmit] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [returnedGuestId, setReturnedGuestId] = useState<string>('');
+  const missingListRef = useRef<HTMLDivElement>(null);
 
-  const totalPrice = serverQuote?.totalPrice ?? urlPriceHint;
-  const minDepositPercent = serverQuote?.minDepositPercent ?? Number(villaMinDepositPercent || 50);
-  const minDepositAmount =
-    serverQuote?.requiredDepositAmount ?? Math.round(totalPrice * (minDepositPercent / 100));
-  const computedAmountPaid = Math.max(0, Number(amountInput) || 0);
-  const computedRemainingBalance = Math.max(0, totalPrice - computedAmountPaid);
+  // Already submitted this exact booking (refresh, Back button)? Go to its status page instead.
+  useEffect(() => {
+    try {
+      const existingRef = sessionStorage.getItem(submittedKey);
+      if (existingRef) {
+        router.replace(`/my-bookings?guest_id=${encodeURIComponent(existingRef)}&received=1`);
+      }
+    } catch {
+      // Storage can be blocked (private mode); the server still rejects a double-booked slot
+    }
+  }, [router, submittedKey]);
+
+  const totalPrice = serverQuote?.totalPrice ?? 0;
+  const minDepositPercent = serverQuote?.minDepositPercent ?? 50;
+  const minDepositAmount = serverQuote?.requiredDepositAmount ?? 0;
+  const amountToPay = Math.max(0, Number(amountInput) || 0);
+  const remainingAfterPayment = Math.max(0, totalPrice - amountToPay);
   const isAmountValid =
-    serverQuote !== null &&
-    computedAmountPaid >= minDepositAmount &&
-    computedAmountPaid <= totalPrice;
+    serverQuote !== null && amountToPay >= minDepositAmount && amountToPay <= totalPrice;
+  const isReferenceValid = referenceNumber.trim().length >= 6;
 
-  const isReferenceValid = useMemo(
-    () => referenceNumber.trim().length >= 6,
-    [referenceNumber]
+  const activeAccount = useMemo(
+    () => accounts.find((a) => a.id === selectedAccountId) || accounts[0],
+    [accounts, selectedAccountId]
   );
+  const reference = referenceHint(activeAccount);
 
-  const canSubmitManual =
-    isAmountValid &&
-    accountName.trim().length > 0 &&
-    isReferenceValid &&
-    receiptFile !== null &&
-    idFile !== null &&
-    !submitting;
+  const missing: MissingItem[] = [
+    !isAmountValid && { key: 'amount', label: `an amount from ${formatCurrency(minDepositAmount)} to ${formatCurrency(totalPrice)}` },
+    !accountName.trim() && { key: 'name', label: 'the name on the paying account' },
+    !isReferenceValid && { key: 'reference', label: reference.label.toLowerCase() },
+    !receiptFile && { key: 'receipt', label: 'a photo of your receipt' },
+    !idFile && { key: 'id', label: 'a photo of a valid ID' },
+  ].filter(Boolean) as MissingItem[];
 
   useEffect(() => {
-    async function fetchGatewaysAndSettings() {
+    async function loadAccountsAndRules() {
       try {
         const supabase = createClient();
-        const [{ data: gates }, { data: villaRow }, settingsRes] = await Promise.all([
+        const [{ data: rows }, settingsRes] = await Promise.all([
           supabase.from('payment_settings').select('*').order('id'),
-          supabase.from('villas').select('*').eq('id', villaId).maybeSingle(),
           fetch('/api/system-settings'),
         ]);
 
-        if (villaRow && villaRow.min_deposit_percent != null) {
-          setVillaMinDepositPercent(Number(villaRow.min_deposit_percent));
-        }
-
         // booking-attachments is private; QR codes open through short-lived signed links
-        const mapped = await Promise.all(
-          (gates || []).map(async (gate) => ({
-            ...gate,
-            qrUrl: gate.qr_file_path ? await getAttachmentUrl(supabase, gate.qr_file_path) : null,
+        const withQr = await Promise.all(
+          (rows || []).map(async (row: PaymentSetting) => ({
+            ...row,
+            qrUrl: row.qr_file_path ? await getAttachmentUrl(supabase, row.qr_file_path) : null,
           }))
         );
-
-        const merged = mergeManualGateways(mapped);
-        setLiveGateways(merged);
-        if (merged.length > 0) {
-          setSelectedChannel(merged[0].id);
-        }
+        const usable = customerPaymentAccounts(withQr);
+        setAccounts(usable);
+        if (usable[0]) setSelectedAccountId(usable[0].id);
 
         if (settingsRes.ok) {
           const sJson = await settingsRes.json();
@@ -214,11 +144,11 @@ function PaymentPageContent() {
       } catch (err) {
         console.error(err);
       } finally {
-        setFetchingGateways(false);
+        setLoadingAccounts(false);
       }
     }
-    fetchGatewaysAndSettings();
-  }, [villaId]);
+    loadAccountsAndRules();
+  }, []);
 
   // Price and minimum deposit come from the server (same calculation as the final booking).
   useEffect(() => {
@@ -243,7 +173,7 @@ function PaymentPageContent() {
         });
         const data = await res.json().catch(() => null);
         if (!res.ok || !data?.success) {
-          throw new Error(data?.error || 'Could not calculate the price for this booking.');
+          throw new Error(data?.error || '');
         }
         if (cancelled) return;
         setServerQuote({
@@ -252,27 +182,31 @@ function PaymentPageContent() {
           requiredDepositAmount: Number(data.requiredDepositAmount),
         });
         setAmountInput(String(data.requiredDepositAmount));
-      } catch (err: any) {
-        if (!cancelled) setQuoteError(err.message);
+      } catch (err: unknown) {
+        if (!cancelled) setQuoteError(err instanceof Error ? err.message : '');
       }
     }
     loadQuote();
     return () => {
       cancelled = true;
     };
-  }, [villaId, eventDate, timeSlot, paxCount, selectedBasePaxTier, extraGuests, packageOption, includeOvernight, overnightPaxCount]);
+  }, [villaId, eventDate, timeSlot, paxCount, selectedBasePaxTier, extraGuests, packageOption, includeOvernight, overnightPaxCount, quoteAttempt]);
 
-  const activeGateway = useMemo(
-    () => liveGateways.find((gate) => gate.id === selectedChannel) || liveGateways[0],
-    [liveGateways, selectedChannel]
-  );
-
-  const handleManualVerificationSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmitManual || !receiptFile || !idFile) return;
-    setSubmitting(true);
+    if (submitting) return;
+    setTriedSubmit(true);
     setApiError(null);
 
+    if (missing.length > 0 || !receiptFile || !idFile || !activeAccount) {
+      // Bring the list of what's still needed into view instead of a silent disabled button
+      requestAnimationFrame(() =>
+        missingListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      );
+      return;
+    }
+
+    setSubmitting(true);
     try {
       // Uploaded through the server into the private bucket under random names
       const receiptPath = await uploadBookingAttachment(receiptFile, 'receipt');
@@ -293,13 +227,9 @@ function PaymentPageContent() {
           extraGuests,
           packageOption,
           // The server recalculates the price; it only needs how much the customer is paying now
-          amountToPay: computedAmountPaid,
+          amountToPay,
           paymentGateway: 'manual',
-          paymentChannel: activeGateway?.provider_name?.toLowerCase().includes('gcash')
-            ? 'gcash'
-            : activeGateway?.provider_name?.toLowerCase().includes('visa')
-            ? 'visa'
-            : selectedChannel,
+          paymentChannel: accountChannelValue(activeAccount),
           referenceNumber,
           accountName,
           receiptFilePath: receiptPath,
@@ -311,181 +241,167 @@ function PaymentPageContent() {
 
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.error || `Request failed (${response.status})`);
+        throw new Error(
+          data?.error ||
+            'We could not save your booking. Your payment details are still here, so you can try again.'
+        );
       }
 
-      if (data?.booking?.guest_id) {
-        setReturnedGuestId(data.booking.guest_id);
+      const code: string | undefined = data?.booking?.guest_id;
+      if (code) {
+        try {
+          sessionStorage.setItem(submittedKey, code);
+          localStorage.setItem(LAST_REF_KEY, code);
+        } catch {
+          // Storage blocked: the redirect below still shows the booking
+        }
+        // Replace, not push: Back and refresh land on the booking's status page, not this form
+        router.replace(`/my-bookings?guest_id=${encodeURIComponent(code)}&received=1`);
+        return;
       }
-
-      setIsSuccess(true);
-    } catch (err: any) {
-      setApiError(err.message || 'Something went wrong while submitting your booking.');
-    } finally {
+      router.replace('/my-bookings?received=1');
+    } catch (err: unknown) {
+      setApiError(err instanceof Error && err.message ? err.message : 'Something went wrong while sending your booking. Please try again.');
       setSubmitting(false);
     }
   };
 
-  if (isSuccess) {
+  const summaryLine = [
+    villaTitle,
+    formatEventDate(eventDate),
+    formatSlotLabel(timeSlot),
+    `${paxCount} guests`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  // The price could not be worked out: nothing on this page can be paid safely.
+  if (quoteError !== null) {
     return (
-      <div className="mx-auto max-w-2xl p-4 mt-6 animate-fadeIn font-sans">
-        <div className="neu-card p-8 text-center space-y-6">
-          <div className="inline-flex h-16 w-16 items-center justify-center rounded-full neu-inset text-emerald-600">
-            <CheckCircle2 className="w-8 h-8" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
-              Booking received
-            </h2>
-            <p className="text-xs text-gray-600 dark:text-gray-300">
-              We have sent your complete booking receipt via SMS
-              {email ? ` and Email (${email})` : ''}. Our team will verify your payment shortly.
-            </p>
-          </div>
-
-          <div className="neu-inset p-5 text-left flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <span className="text-xs text-gray-600 dark:text-gray-300 font-medium block">
-                Your booking reference. Keep it to look up this booking
-              </span>
-              <div className="select-all pt-1">
-                <BookingRef code={returnedGuestId} size="lg" />
-              </div>
-              <p className="text-xs text-gray-600 dark:text-gray-300 leading-normal">
-                Use this code anytime on the <strong>My Bookings</strong> page to check your
-                status, send a follow-up payment or request changes.
-              </p>
-            </div>
-            <div className="h-11 w-11 shrink-0 neu-card-sm flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-              <Key className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="neu-inset p-6 text-left space-y-2.5 text-xs sm:text-sm font-medium">
-            <div className="flex justify-between">
-              <span className="text-gray-600 dark:text-gray-300">Guest Name:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-medium">{fullName}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600 dark:text-gray-300">Contact:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-medium">
-                {phone}
-                {email ? ` • ${email}` : ''}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600 dark:text-gray-300">Venue:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-medium">{villaTitle}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600 dark:text-gray-300">Date &amp; Slot:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-medium">
-                {eventDate} ({timeSlot})
-              </span>
-            </div>
-            <div className="flex justify-between border-t border-gray-200 dark:border-gray-800 pt-3">
-              <span className="text-gray-600 dark:text-gray-300">Total Cost:</span>
-              <span className="text-gray-900 dark:text-gray-100 font-mono font-medium tabular-nums">
-                {formatCurrency(totalPrice)}
-              </span>
-            </div>
-            <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
-              <span>Amount Submitted:</span>
-              <span className="font-mono">{formatCurrency(computedAmountPaid)}</span>
-            </div>
-            <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-800 text-amber-600 dark:text-amber-400 font-medium">
-              <span>Remaining Balance:</span>
-              <span className="font-mono">{formatCurrency(computedRemainingBalance)}</span>
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-3">
+      <div className="mx-auto max-w-xl p-4 mt-6 animate-fadeIn">
+        <div className="neu-card p-6 sm:p-8 space-y-4">
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+            We couldn&apos;t work out the price for this booking
+          </h2>
+          <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+            {quoteError ||
+              'The connection may have dropped, or this date was just taken.'}{' '}
+            Nothing has been charged. Try again, or go back and check the date and guests.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               type="button"
-              onClick={() => router.push('/my-bookings')}
-              className="neu-btn py-3.5 text-sm font-semibold"
+              onClick={() => setQuoteAttempt((n) => n + 1)}
+              className="neu-btn-primary px-5 py-3 text-sm"
             >
-              Go to My Bookings
+              Try again
             </button>
-            <button
-              type="button"
-              onClick={() => router.push('/')}
-              className="neu-btn-primary py-3.5 text-sm font-semibold"
-            >
-              Back to Home
-            </button>
+            <Link href={`/villas/${villaId}`} className="neu-btn px-5 py-3 text-sm text-center">
+              Back to booking
+            </Link>
           </div>
+          <a
+            href={CONTACT.messengerUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700 hover:underline underline-offset-4"
+          >
+            <MessageCircle className="w-4 h-4" strokeWidth={1.5} />
+            Message us on Messenger
+          </a>
         </div>
       </div>
     );
   }
 
+  const quoteLoading = serverQuote === null;
+
   return (
-    <div className="mx-auto max-w-5xl w-full p-2 sm:p-6 mt-2 animate-fadeIn font-sans">
-      <div className="neu-card p-6 md:p-10 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-4">
-          <div>
-            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-              Step 3 • Manual Payment &amp; Receipt Upload
-            </p>
-            <h2 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-gray-100">
-              Complete Your Reservation
-            </h2>
-            <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-              {villaTitle} • {eventDate} • {paxCount} Guests
-            </p>
+    <div className="mx-auto max-w-5xl w-full p-2 sm:p-6 mt-2 animate-fadeIn">
+      <div className="neu-card p-5 sm:p-8 md:p-10 space-y-8">
+        {/* Header */}
+        <div className="space-y-6">
+          <BookingSteps current={4} />
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-gray-100">
+                Pay and send your receipt
+              </h2>
+              <p className="text-sm text-gray-600 dark:text-gray-300">{summaryLine}</p>
+            </div>
+            <div className="sm:text-right">
+              <p className="text-sm text-gray-600 dark:text-gray-300">Total</p>
+              {quoteLoading ? (
+                <SkeletonBox className="h-7 w-28 sm:ml-auto" />
+              ) : (
+                <p className="font-mono text-xl font-medium text-gray-900 dark:text-gray-100">
+                  {formatCurrency(totalPrice)}
+                </p>
+              )}
+            </div>
           </div>
 
-          <div className="neu-inset px-5 py-3 text-right">
-            <span className="text-xs font-medium text-gray-600 dark:text-gray-300 block">
-              Amount Due Now
-            </span>
-            <span className="text-emerald-600 dark:text-emerald-400 text-2xl font-medium tabular-nums font-mono">
-              {formatCurrency(computedAmountPaid)}
-            </span>
+          {/* Reassurance before anything else */}
+          <div className="flex items-start gap-3 rounded-md bg-emerald-50 border border-emerald-200 p-4">
+            <ShieldCheck className="w-5 h-5 shrink-0 text-emerald-700 mt-0.5" strokeWidth={1.5} />
+            <div className="text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+              <p>
+                Your date is held for you while we check your payment. We check receipts{' '}
+                {CONTACT.supportHoursShort} and confirm by SMS{email ? ' and email' : ''}.
+              </p>
+              <a
+                href={CONTACT.messengerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-flex items-center gap-1.5 font-medium text-emerald-700 hover:underline underline-offset-4"
+              >
+                <MessageCircle className="w-4 h-4" strokeWidth={1.5} />
+                Questions? Message us
+              </a>
+            </div>
           </div>
         </div>
 
-        {/* Payment Plan & Channel Selector */}
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-gray-900 dark:text-gray-100">
-              1. Choose Payment Amount
-            </label>
-            {quoteError ? (
-              <p className="text-xs font-semibold text-red-600 dark:text-red-400 neu-inset p-3">
-                {quoteError}
-              </p>
-            ) : !serverQuote ? (
-              <SkeletonBox className="h-24 w-full" />
+        {/* 1. Amount and 2. Method */}
+        <div className="grid gap-8 md:grid-cols-2">
+          <fieldset className="space-y-3">
+            <legend className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-3">
+              How much are you paying now?
+            </legend>
+            {quoteLoading ? (
+              <SkeletonBox className="h-28 w-full" />
             ) : (
-              <div className="space-y-2">
+              <>
                 <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset">
-                  <button
-                    type="button"
-                    onClick={() => setAmountInput(String(minDepositAmount))}
-                    className={`py-2.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                      computedAmountPaid === minDepositAmount
-                        ? 'neu-btn-primary'
-                        : 'text-gray-600 dark:text-gray-300'
-}`}
-                  >
-                    Minimum {minDepositPercent}% ({formatCurrency(minDepositAmount)})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAmountInput(String(totalPrice))}
-                    className={`py-2.5 px-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                      computedAmountPaid === totalPrice
-                        ? 'neu-btn-primary'
-                        : 'text-gray-600 dark:text-gray-300'
-}`}
-                  >
-                    Full amount ({formatCurrency(totalPrice)})
-                  </button>
+                  {[
+                    {
+                      value: minDepositAmount,
+                      title: `Minimum ${minDepositPercent}%`,
+                      sub: formatCurrency(minDepositAmount),
+                    },
+                    { value: totalPrice, title: 'Full amount', sub: formatCurrency(totalPrice) },
+                  ].map((opt) => {
+                    const selected = amountToPay === opt.value;
+                    return (
+                      <button
+                        key={opt.title}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setAmountInput(String(opt.value))}
+                        className={`py-2.5 px-2 rounded-md text-sm transition-colors ${
+                          selected
+                            ? 'neu-btn-primary'
+                            : 'text-gray-700 dark:text-gray-200 hover:bg-white dark:hover:bg-gray-800'
+                        }`}
+                      >
+                        <span className="block font-medium">{opt.title}</span>
+                        <span className="block font-mono text-xs opacity-90">{opt.sub}</span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <FloatingInput
-                  label="Or enter another amount (PHP)"
+                  label="Or type another amount (₱)"
                   inputMode="decimal"
                   numericOnly
                   allowDecimal
@@ -493,130 +409,110 @@ function PaymentPageContent() {
                   onChange={setAmountInput}
                 />
                 <p
-                  className={`text-xs ${
-                    isAmountValid ? 'text-gray-600 dark:text-gray-300' : 'text-red-600 dark:text-red-400 font-semibold'
-}`}
+                  className={`text-sm ${
+                    isAmountValid || !triedSubmit
+                      ? 'text-gray-600 dark:text-gray-300'
+                      : 'text-red-600 dark:text-red-400'
+                  }`}
                 >
-                  Pay anything from {formatCurrency(minDepositAmount)} to {formatCurrency(totalPrice)}.
-                  You can pay the rest later from My Bookings.
+                  Pay anything from {formatCurrency(minDepositAmount)} to{' '}
+                  {formatCurrency(totalPrice)}. You can pay the rest later from My Bookings
+                  {isAmountValid && remainingAfterPayment > 0
+                    ? ` (${formatCurrency(remainingAfterPayment)} left after this)`
+                    : ''}
+                  .
                 </p>
-              </div>
+              </>
             )}
-          </div>
+          </fieldset>
 
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-gray-900 dark:text-gray-100">
-              2. Choose Payment Method (GCash or Visa)
-            </label>
-            <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset">
-              {liveGateways.map((g) => {
-                const isGcash = g.provider_name?.toLowerCase().includes('gcash');
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => setSelectedChannel(g.id)}
-                    className={`py-2.5 px-3 text-xs font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-2 ${
-                      selectedChannel === g.id
-                        ? 'neu-btn-primary'
-                        : 'text-gray-600 dark:text-gray-300'
-}`}
-                  >
-                    {isGcash ? (
-                      <Smartphone className="w-3.5 h-3.5" />
-                    ) : (
-                      <CreditCard className="w-3.5 h-3.5" />
-                    )}
-                    <span>{g.provider_name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Catering & Forfeiture Policy Banner */}
-        <div className="neu-inset-sm p-4 text-xs text-gray-600 dark:text-gray-300 grid sm:grid-cols-2 gap-3">
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-gray-900 dark:text-gray-100 block">
-                {systemSettings.forfeiture_days}-Day Cancellation Forfeiture Policy
-              </strong>
-              <span>
-                Cancelling within {systemSettings.forfeiture_days} days of your scheduled date
-                forfeits your payment with no refund.
-              </span>
-            </div>
-          </div>
-          {packageOption === 'with_catering' && (
-            <div className="flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-gray-900 dark:text-gray-100 block">
-                  Catering Payment Rule
-                </strong>
-                <span>
-                  At least {formatCurrency(systemSettings.catering_required_amount)} must be settled
-                  1 week ({systemSettings.catering_deadline_days} days) before your event.
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Manual Payment Details + Receipt & ID Upload */}
-        <div className="grid gap-8 lg:grid-cols-2 pt-2 items-start animate-fadeIn">
-          {/* Left: Payment Account Details */}
-          <div className="space-y-4">
-            <div>
-              <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-gray-500" strokeWidth={1.5} />
-                Pay with {activeGateway?.provider_name || 'a manual transfer'}
-              </h4>
-              <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
-                Send {formatCurrency(computedAmountPaid)} via{' '}
-                {activeGateway?.provider_name || 'GCash or bank transfer'}, then upload the receipt
-              </p>
-            </div>
-
-            {fetchingGateways ? (
-              <div className="payment-slip p-6 space-y-4">
-                <SkeletonBox className="h-48 w-48 mx-auto" />
-                <SkeletonBox className="h-5 w-40 mx-auto" />
-                <SkeletonBox className="h-8 w-48 mx-auto" />
-              </div>
-            ) : !activeGateway ? (
-              <p className="text-xs text-gray-600 dark:text-gray-300 py-6">
-                Payment account details are not yet configured.
+          <fieldset className="space-y-3">
+            <legend className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-3">
+              Pay with
+            </legend>
+            {loadingAccounts ? (
+              <SkeletonBox className="h-12 w-full" />
+            ) : accounts.length === 0 ? (
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                Online payment isn&apos;t set up yet.{' '}
+                <a
+                  href={CONTACT.messengerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-emerald-700 hover:underline underline-offset-4"
+                >
+                  Message us
+                </a>{' '}
+                and we&apos;ll send the payment details.
               </p>
             ) : (
+              <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset">
+                {accounts.map((account) => {
+                  const selected = activeAccount?.id === account.id;
+                  const Icon = isGcashAccount(account) ? Smartphone : CreditCard;
+                  return (
+                    <button
+                      key={account.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedAccountId(account.id)}
+                      className={`py-3 px-3 rounded-md text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+                        selected
+                          ? 'neu-btn-primary'
+                          : 'text-gray-700 dark:text-gray-200 hover:bg-white dark:hover:bg-gray-800'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" strokeWidth={1.5} />
+                      <span>{accountLabel(account)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </fieldset>
+        </div>
+
+        {/* Slip + proof */}
+        <div className="grid gap-8 lg:grid-cols-2 items-start">
+          <div className="space-y-3">
+            <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+              <QrCode className="w-4 h-4 text-gray-500" strokeWidth={1.5} />
+              Send the payment
+            </h3>
+
+            {loadingAccounts || quoteLoading ? (
+              <div className="payment-slip p-6 space-y-4">
+                <SkeletonBox className="h-9 w-40" />
+                <SkeletonBox className="h-44 w-44" />
+              </div>
+            ) : activeAccount ? (
               <div className="payment-slip">
                 <div className="flex items-end justify-between gap-4 p-5 sm:p-6">
                   <div className="space-y-1">
-                    <p className="text-xs text-gray-600 dark:text-gray-300">Amount to send</p>
-                    <p className="font-mono text-2xl sm:text-3xl font-medium tabular-nums text-gray-900 dark:text-gray-100">
-                      {formatCurrency(computedAmountPaid)}
+                    <p className="text-sm text-gray-600 dark:text-gray-300">Amount to send</p>
+                    <p className="font-mono text-3xl font-medium text-gray-900 dark:text-gray-100">
+                      {formatCurrency(amountToPay)}
                     </p>
                   </div>
                   <p className="text-sm font-medium text-gray-700 dark:text-gray-200 pb-1">
-                    {activeGateway.provider_name}
+                    {accountLabel(activeAccount)}
                   </p>
                 </div>
 
                 <div className="payment-slip__tear" aria-hidden="true" />
 
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 p-5 sm:p-6">
-                  {activeGateway.qrUrl && (
+                  {activeAccount.qrUrl && (
                     <a
-                      href={activeGateway.qrUrl}
+                      href={activeAccount.qrUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="block w-44 shrink-0 aspect-square bg-white rounded-md p-2 border border-gray-200"
                     >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={activeGateway.qrUrl}
-                        alt={`${activeGateway.provider_name} QR code`}
+                        src={activeAccount.qrUrl}
+                        alt={`${accountLabel(activeAccount)} QR code`}
                         className="h-full w-full object-contain cursor-zoom-in"
                       />
                     </a>
@@ -624,118 +520,118 @@ function PaymentPageContent() {
 
                   <dl className="w-full space-y-4 text-sm">
                     <div className="space-y-1">
-                      <dt className="text-xs text-gray-600 dark:text-gray-300">Account name</dt>
+                      <dt className="text-gray-600 dark:text-gray-300">Account name</dt>
                       <dd className="font-medium text-gray-900 dark:text-gray-100">
-                        {activeGateway.account_name}
+                        {activeAccount.account_name}
                       </dd>
                     </div>
                     <div className="space-y-1">
-                      <dt className="text-xs text-gray-600 dark:text-gray-300">
-                        {activeGateway.provider_name?.toLowerCase().includes('gcash')
-                          ? 'GCash number'
-                          : 'Account number'}
+                      <dt className="text-gray-600 dark:text-gray-300">
+                        {isGcashAccount(activeAccount) ? 'GCash number' : 'Account number'}
                       </dt>
-                      <dd className="font-mono font-medium tabular-nums text-gray-900 dark:text-gray-100 select-all">
-                        {activeGateway.account_number}
+                      <dd className="font-mono font-medium text-gray-900 dark:text-gray-100 select-all">
+                        {activeAccount.account_number}
                       </dd>
                     </div>
-                    {activeGateway.qrUrl && (
-                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                        Scan the code in your banking app or send to the number above
-                      </p>
-                    )}
+                    <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
+                      {activeAccount.qrUrl
+                        ? 'Scan the code in your app, or send to the number above. Then take a screenshot of the receipt.'
+                        : 'Send to the account above, then take a screenshot of the receipt.'}
+                    </p>
                   </dl>
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
 
-          {/* Right: Upload Proof Form */}
-          <form
-            onSubmit={handleManualVerificationSubmit}
-            className="neu-inset p-5 sm:p-6 space-y-4"
-          >
-            <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-              Submit {activeGateway?.provider_name || 'Manual'} Payment Proof
-            </h4>
+          <form onSubmit={handleSubmit} noValidate className="neu-inset p-5 sm:p-6 space-y-5">
+            <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+              Send us the receipt
+            </h3>
 
             <FloatingInput
-              label="Sender Account Name"
+              label={`Name on the ${activeAccount && isGcashAccount(activeAccount) ? 'GCash' : 'paying'} account`}
               value={accountName}
               onChange={setAccountName}
               required
+              error={triedSubmit && !accountName.trim() ? 'Enter the name shown on the paying account.' : null}
             />
 
-            <FloatingInput
-              label="Transaction Reference Number (Min 6 chars)"
-              value={referenceNumber}
-              onChange={(val) => setReferenceNumber(val.replace(/\s+/g, ''))}
-              required
-              error={
-                referenceNumber && !isReferenceValid
-                  ? 'Please enter at least 6 characters from your payment receipt.'
-                  : null
-              }
-            />
-
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <div>
-                <label className="mb-2 block text-xs font-medium text-gray-900 dark:text-gray-100">
-                  Payment Receipt *
-                </label>
-                <input
-                  type="file"
-                  ref={receiptInputRef}
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
-                />
-                <button
-                  type="button"
-                  onClick={() => receiptInputRef.current?.click()}
-                  className={`w-full p-3 text-center text-xs font-medium rounded-md transition cursor-pointer ${
-                    receiptFile ? 'neu-btn-primary' : 'neu-btn text-gray-600 dark:text-gray-300'
-}`}
-                >
-                  {receiptFile ? 'Receipt Attached' : 'Upload Receipt'}
-                </button>
-              </div>
-              <div>
-                <label className="mb-2 block text-xs font-medium text-gray-900 dark:text-gray-100">
-                  Valid ID Photo *
-                </label>
-                <input
-                  type="file"
-                  ref={idInputRef}
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => setIdFile(e.target.files?.[0] || null)}
-                />
-                <button
-                  type="button"
-                  onClick={() => idInputRef.current?.click()}
-                  className={`w-full p-3 text-center text-xs font-medium rounded-md transition cursor-pointer ${
-                    idFile ? 'neu-btn-primary' : 'neu-btn text-gray-600 dark:text-gray-300'
-}`}
-                >
-                  {idFile ? 'ID Attached' : 'Upload Valid ID'}
-                </button>
-              </div>
+            <div className="space-y-2">
+              <FloatingInput
+                label={reference.label}
+                value={referenceNumber}
+                onChange={(val) => setReferenceNumber(val.replace(/\s+/g, ''))}
+                required
+                error={
+                  (referenceNumber || triedSubmit) && !isReferenceValid
+                    ? 'This looks too short. Copy the full reference number from your receipt.'
+                    : null
+                }
+              />
+              <p className="text-xs text-gray-600 dark:text-gray-300">{reference.hint}</p>
             </div>
 
+            <div className="grid gap-5 sm:grid-cols-2">
+              <UploadField
+                label="Payment receipt"
+                hint="Screenshot of the confirmation"
+                file={receiptFile}
+                onChange={setReceiptFile}
+                error={triedSubmit && !receiptFile ? 'Add a photo of your receipt.' : null}
+              />
+              <UploadField
+                label="Valid ID"
+                hint="Any government ID with your name"
+                file={idFile}
+                onChange={setIdFile}
+                error={triedSubmit && !idFile ? 'Add a photo of a valid ID.' : null}
+              />
+            </div>
+
+            {triedSubmit && missing.length > 0 && (
+              <div
+                ref={missingListRef}
+                role="alert"
+                className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-gray-800 dark:text-gray-200"
+              >
+                <p className="font-medium">Still needed before we can send this:</p>
+                <ul className="mt-1 list-disc pl-5 space-y-0.5">
+                  {missing.map((item) => (
+                    <li key={item.key}>{item.label}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {apiError && (
-              <div className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 p-4 rounded-md">
+              <div role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 p-4 rounded-md">
                 {apiError}
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={!canSubmitManual}
-              className="neu-btn-primary w-full py-3.5 text-sm font-semibold"
-            >
-              {submitting ? 'Submitting Booking...' : 'Submit Payment & Confirm Booking'}
-            </button>
+            <div className="space-y-3">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="neu-btn-primary w-full py-3.5 text-base"
+              >
+                {submitting ? 'Sending your booking…' : 'Send booking and receipt'}
+              </button>
+              <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+                Cancelling within {systemSettings.forfeiture_days} days of your date forfeits what
+                you&apos;ve paid.
+                {packageOption === 'with_catering' &&
+                  ` For catering, at least ${formatCurrency(systemSettings.catering_required_amount)} must be paid ${systemSettings.catering_deadline_days} days before the event.`}{' '}
+                <Link
+                  href="/terms-and-conditions"
+                  target="_blank"
+                  className="font-medium text-gray-900 dark:text-gray-100 underline underline-offset-4"
+                >
+                  Booking policy
+                </Link>
+              </p>
+            </div>
           </form>
         </div>
       </div>

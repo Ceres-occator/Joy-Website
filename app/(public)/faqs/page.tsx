@@ -65,7 +65,6 @@ export default function PublicFAQsPage() {
   return (
     <main className="max-w-3xl mx-auto font-sans space-y-12 animate-fadeIn">
       <div className="space-y-3">
-        <p className="eyebrow">Help center</p>
         <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
           Frequently asked questions
         </h1>

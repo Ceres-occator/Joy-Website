@@ -64,6 +64,27 @@ export function formatStatusLabel(status: string | null | undefined): string {
   return map[status] || status.replace(/_/g, ' ');
 }
 
+/** "2027-03-20" -> "Sat, 20 Mar 2027" (read as a local date, no timezone shift) */
+export function formatEventDate(dateString: string | null | undefined): string {
+  if (!dateString) return '';
+  const [y, m, d] = dateString.split('-').map(Number);
+  if (!y || !m || !d) return dateString;
+  return new Date(y, m - 1, d).toLocaleDateString('en-PH', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** "day" -> "Daytime, 8 AM to 5 PM" */
+export function formatSlotLabel(slot: string | null | undefined): string {
+  if (slot === 'day') return 'Daytime, 8 AM to 5 PM';
+  if (slot === 'evening' || slot === 'night') return 'Evening, 6 PM to 7 AM';
+  if (slot === 'whole_day' || slot === 'full_day') return 'Whole day';
+  return sentenceCase(slot);
+}
+
 /** "pending_payment" -> "Pending payment" */
 export function sentenceCase(value: string | null | undefined): string {
   if (!value) return '';

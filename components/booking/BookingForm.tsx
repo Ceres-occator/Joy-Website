@@ -1,19 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  Receipt,
-  ChevronRight,
-  ChevronLeft,
-  CheckCircle2,
-  AlertTriangle,
-  Banknote,
-  CreditCard,
-} from 'lucide-react';
+import { Receipt, ChevronRight, ChevronLeft, Banknote, CreditCard } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { calculateNights, getDayGroup } from '@/utils/dateHelpers';
-import { formatCurrency } from '@/utils/formatters';
+import { formatCurrency, formatEventDate, formatSlotLabel } from '@/utils/formatters';
+import AvailabilityCalendar from './AvailabilityCalendar';
+import BookingSteps from './BookingSteps';
 import { calculateBookingPrice, getVillaPricingRules } from '@/utils/pricing';
 import type {
   BookingPurpose,
@@ -100,6 +94,8 @@ export default function BookingForm({
 
   const [availabilityMap, setAvailabilityMap] = useState<Record<string, string[]>>({});
   const [activePopup, setActivePopup] = useState<'faq' | 'terms' | 'privacy' | null>(null);
+  // Set when Next is pressed with something missing, so the reasons show instead of a dead button
+  const [triedStep, setTriedStep] = useState<0 | 1 | 2 | 3>(0);
 
   // Admin Walk-In Direct Payment States
   const [walkInGateway, setWalkInGateway] = useState<'cash' | 'gcash' | 'visa'>('cash');
@@ -362,6 +358,51 @@ export default function BookingForm({
   const canAdvanceFromStep1 = isDateFilled && !isDateRangeConflict && !fetchingDb;
   const canAdvanceFromStep2 = isNameValid && isPhoneValid && isEmailValid;
 
+  // Which halves of the chosen event date are already taken
+  const takenSlots = bookingPurpose === 'events' && eventDate ? availabilityMap[eventDate] || [] : [];
+
+  // Picking a date whose chosen half is taken moves to the open half instead of erroring
+  const pickEventDate = (date: string) => {
+    setEventDate(date);
+    const taken = availabilityMap[date] || [];
+    if (taken.includes(timeSlot)) {
+      const other: TimeSlot = timeSlot === 'day' ? 'evening' : 'day';
+      if (!taken.includes(other)) setTimeSlot(other);
+    }
+  };
+
+  const mergeAvailability = useCallback((monthMap: Record<string, string[]>) => {
+    setAvailabilityMap((prev) => ({ ...prev, ...monthMap }));
+  }, []);
+
+  const step1Missing: string[] = [
+    !isDateFilled &&
+      (bookingPurpose === 'events'
+        ? 'Pick a date on the calendar'
+        : checkInDate
+        ? 'Pick your check-out date'
+        : 'Pick your check-in date on the calendar'),
+    isDateRangeConflict && 'That time is already booked. Pick another date or time',
+    fetchingDb && 'Prices are still loading',
+  ].filter(Boolean) as string[];
+
+  const step2Missing: string[] = [
+    !isNameValid && 'Your full name',
+    !isPhoneValid && 'A mobile number we can text',
+    !isEmailValid && 'A valid email, or leave it blank',
+  ].filter(Boolean) as string[];
+
+  const goToStep2 = () => {
+    if (!canAdvanceFromStep1) return setTriedStep(1);
+    setTriedStep(0);
+    setStep(2);
+  };
+  const goToStep3 = () => {
+    if (!canAdvanceFromStep2) return setTriedStep(2);
+    setTriedStep(0);
+    setStep(3);
+  };
+
   const minDepositPercent = Number(villaMinDepositPercent || 50);
   const minimumDepositAmount = Math.round(
     priceBreakdown.aggregateTotalCost * (minDepositPercent / 100)
@@ -491,65 +532,18 @@ export default function BookingForm({
       <div className="neu-card p-6 sm:p-8 space-y-8">
         {/* Header & Step Progress Indicator */}
         <div className="space-y-6">
-          <div className="space-y-1">
-            <p className="eyebrow">
-              {isWalkInMode ? 'Walk-in reservation' : 'Book your stay'}
-            </p>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{villaTitle}</h2>
-          </div>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+            {isWalkInMode ? `Walk-in booking · ${villaTitle}` : 'Check dates and book'}
+          </h2>
 
-          <ol className="flex items-center" aria-label="Booking progress">
-            {[
-              { num: 1, title: 'Schedule' },
-              { num: 2, title: 'Your details' },
-              { num: 3, title: 'Review' },
-            ].map((item, idx, arr) => {
-              const isActive = step === item.num;
-              const isDone = step > item.num;
-              return (
-                <li key={item.num} className={`flex items-center ${idx < arr.length - 1 ? 'flex-1' : ''}`}>
-                  <button
-                    type="button"
-                    aria-current={isActive ? 'step' : undefined}
-                    onClick={() => {
-                      if (item.num === 1) setStep(1);
-                      if (item.num === 2 && canAdvanceFromStep1) setStep(2);
-                      if (item.num === 3 && canAdvanceFromStep1 && canAdvanceFromStep2) setStep(3);
-                    }}
-                    className="flex items-center gap-2 group"
-                  >
-                    <span
-                      className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
-                        isActive
-                          ? 'bg-emerald-600 text-white'
-                          : isDone
-                          ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
-}`}
-                    >
-                      {isDone ? <CheckCircle2 className="w-4 h-4" /> : item.num}
-                    </span>
-                    <span
-                      className={`text-sm font-medium hidden sm:inline ${
-                        isActive
-                          ? 'text-gray-900 dark:text-gray-100'
-                          : 'text-gray-600 dark:text-gray-300'
-}`}
-                    >
-                      {item.title}
-                    </span>
-                  </button>
-                  {idx < arr.length - 1 && (
-                    <span
-                      className={`mx-3 h-px flex-1 ${
-                        isDone ? 'bg-emerald-600' : 'bg-gray-200 dark:bg-gray-800'
-}`}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+          <BookingSteps
+            current={step}
+            includePay={!isWalkInMode}
+            onStepClick={(n) => setStep(n as 1 | 2 | 3)}
+            canGoTo={(n) =>
+              n === 1 || (n === 2 && canAdvanceFromStep1) || (n === 3 && canAdvanceFromStep1 && canAdvanceFromStep2)
+            }
+          />
         </div>
 
         {/* ============================================================
@@ -561,136 +555,129 @@ export default function BookingForm({
               <div className="grid grid-cols-2 gap-2 p-1.5 neu-inset">
                 <button
                   type="button"
+                  aria-pressed={bookingPurpose === 'events'}
                   onClick={() => setBookingPurpose('events')}
-                  className={`py-2.5 text-xs font-medium rounded-xl transition-colors cursor-pointer ${
+                  className={`py-2.5 text-sm font-medium rounded-md transition-colors ${
                     bookingPurpose === 'events'
                       ? 'neu-btn-primary'
                       : 'text-slate-600 hover:text-slate-900'
-}`}
+                  }`}
                 >
-                  Event / Party Venue
+                  Event or party
                 </button>
                 <button
                   type="button"
+                  aria-pressed={bookingPurpose === 'accommodation'}
                   onClick={() => setBookingPurpose('accommodation')}
-                  className={`py-2.5 text-xs font-medium rounded-xl transition-colors cursor-pointer ${
+                  className={`py-2.5 text-sm font-medium rounded-md transition-colors ${
                     bookingPurpose === 'accommodation'
                       ? 'neu-btn-primary'
                       : 'text-slate-600 hover:text-slate-900'
-}`}
+                  }`}
                 >
-                  Overnight Stay
+                  Overnight stay
                 </button>
               </div>
             )}
 
             {bookingPurpose === 'events' ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Event Date *
-                  </label>
-                  <input
-                    type="date"
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                    className="neu-input w-full px-4 py-3 text-sm font-medium text-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Time Slot *
-                  </label>
-                  <select
-                    value={timeSlot}
-                    onChange={(e) => setTimeSlot(e.target.value as TimeSlot)}
-                    className="neu-input w-full px-4 py-3 text-sm font-medium text-slate-800"
-                  >
-                    <option value="day">Daytime (8:00 AM – 5:00 PM)</option>
-                    <option value="evening">Evening (6:00 PM – 7:00 AM)</option>
-                  </select>
-                </div>
+              <div className="space-y-4">
+                <AvailabilityCalendar
+                  villaId={villaId}
+                  mode="single"
+                  value={eventDate}
+                  onSelect={pickEventDate}
+                  onAvailability={mergeAvailability}
+                />
+
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">
+                    Time{eventDate ? ` on ${formatEventDate(eventDate)}` : ''}
+                  </legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['day', 'evening'] as TimeSlot[]).map((slot) => {
+                      const taken = takenSlots.includes(slot);
+                      const selected = timeSlot === slot;
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          aria-pressed={selected}
+                          disabled={taken}
+                          onClick={() => setTimeSlot(slot)}
+                          className={`rounded-md border px-3 py-2.5 text-left text-sm transition-colors disabled:cursor-not-allowed ${
+                            selected && !taken
+                              ? 'border-emerald-600 bg-emerald-600/10 text-gray-900 dark:text-gray-100'
+                              : 'border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-200 hover:border-gray-400'
+                          } ${taken ? 'opacity-60 line-through' : ''}`}
+                        >
+                          <span className="block font-medium">{slot === 'day' ? 'Daytime' : 'Evening'}</span>
+                          <span className="block text-xs text-gray-600 dark:text-gray-300">
+                            {taken ? 'Already booked' : slot === 'day' ? '8 AM to 5 PM' : '6 PM to 7 AM'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
               </div>
             ) : (
-              <div className="space-y-2">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
-                      Check-In Date (2:00 PM) *
-                    </label>
-                    <input
-                      type="date"
-                      value={checkInDate}
-                      onChange={(e) => setCheckInDate(e.target.value)}
-                      className="neu-input w-full px-4 py-3 text-sm font-medium text-slate-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
-                      Check-Out Date (9:00 AM) *
-                    </label>
-                    <input
-                      type="date"
-                      min={checkInDate || undefined}
-                      value={checkOutDate}
-                      onChange={(e) => setCheckOutDate(e.target.value)}
-                      className="neu-input w-full px-4 py-3 text-sm font-medium text-slate-800"
-                    />
-                  </div>
-                </div>
-                {!isDateOrderValid && (
-                  <p className="text-xs font-semibold text-red-600">
-                    Check-out date must be after the check-in date.
+              <div className="space-y-3">
+                <AvailabilityCalendar
+                  villaId={villaId}
+                  mode="range"
+                  value={checkInDate}
+                  rangeEnd={checkOutDate}
+                  onSelectRange={(inDate, outDate) => {
+                    setCheckInDate(inDate);
+                    setCheckOutDate(outDate);
+                  }}
+                  onAvailability={mergeAvailability}
+                />
+                {checkInDate && (
+                  <p className="text-sm text-gray-700 dark:text-gray-200">
+                    Check-in {formatEventDate(checkInDate)}, 2 PM
+                    {checkOutDate
+                      ? ` · Check-out ${formatEventDate(checkOutDate)}, 9 AM · ${nightsCount} night${nightsCount === 1 ? '' : 's'}`
+                      : ''}
                   </p>
                 )}
               </div>
             )}
 
             {bookingPurpose === 'events' && (
-              <div className="grid gap-4 sm:grid-cols-3 pt-1">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Celebration Type
+                  <label htmlFor="bf-package" className="mb-2 block text-sm font-medium text-gray-900 dark:text-gray-100">
+                    Package
                   </label>
                   <select
-                    value={eventType}
-                    onChange={(e) => setEventType(e.target.value)}
-                    className="neu-input w-full px-3 py-3 text-sm font-medium text-slate-800"
-                  >
-                    <option>Birthday</option>
-                    <option>Wedding</option>
-                    <option>Corporate</option>
-                    <option>Private Party</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">Package</label>
-                  <select
+                    id="bf-package"
                     value={packageOption}
                     onChange={(e) => setPackageOption(e.target.value as PackageOption)}
-                    className="neu-input w-full px-3 py-3 text-sm font-medium text-slate-800"
+                    className="neu-input w-full px-3 py-3 text-sm"
                   >
-                    <option value="with_catering">Venue + Catering</option>
-                    <option value="venue_only">Venue Only</option>
+                    <option value="with_catering">Venue and catering</option>
+                    <option value="venue_only">Venue only</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Included Guests
+                  <label htmlFor="bf-guests" className="mb-2 block text-sm font-medium text-gray-900 dark:text-gray-100">
+                    Guests included
                   </label>
                   {fetchingDb ? (
-                    <SkeletonBox className="h-10 w-full" />
+                    <SkeletonBox className="h-11 w-full" />
                   ) : (
                     <select
+                      id="bf-guests"
                       value={selectedBasePaxTier}
                       onChange={(e) => setSelectedBasePaxTier(Number(e.target.value))}
-                      className="neu-input w-full px-3 py-3 text-sm font-semibold text-emerald-700"
+                      className="neu-input w-full px-3 py-3 text-sm"
                     >
                       {availableBasePaxOptions.map((pax) => (
                         <option key={pax} value={pax}>
-                          Up to {pax} Guests
+                          Up to {pax} guests
                         </option>
                       ))}
                     </select>
@@ -699,49 +686,40 @@ export default function BookingForm({
               </div>
             )}
 
-            {bookingPurpose === 'events' && packageOption === 'with_catering' && (
-              <div className="neu-inset p-4 text-sm text-amber-800 dark:text-amber-300 space-y-2">
-                <p className="font-medium flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                  Catering Payment Rule
-                </p>
-                <p className="text-xs leading-relaxed text-slate-600">
-                  Bookings with catering require at least{' '}
-                  <strong className="text-slate-800">
-                    {formatCurrency(systemSettings.catering_required_amount || 10000)}
-                  </strong>{' '}
-                  paid at least{' '}
-                  <strong className="text-slate-800">
-                    {systemSettings.catering_deadline_days || 7} days (1 week)
-                  </strong>{' '}
-                  before the event
-                  {cateringDeadlinePreview ? ` (by ${cateringDeadlinePreview})` : ''}. Unpaid
-                  catering arrangements are automatically flagged or cancelled.
-                </p>
-              </div>
+            {triedStep === 1 && step1Missing.length > 0 && (
+              <ul role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-gray-800 dark:text-gray-200 space-y-0.5">
+                {step1Missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            )}
+            {triedStep !== 1 && isDateRangeConflict && (
+              <p role="alert" className="text-sm text-red-700">
+                That time is already booked. Pick another date or time.
+              </p>
             )}
 
-            {isDateRangeConflict && (
-              <div className="p-4 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm font-medium rounded-md animate-fadeIn">
-                <strong>Date Unavailable:</strong> This date or time slot is already booked. Please
-                pick another date from the calendar.
-              </div>
-            )}
-
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center justify-between gap-4 pt-2">
               <div>
-                <span className="text-xs text-slate-500 block">Estimated Total</span>
-                <span className="text-lg font-medium tabular-nums font-mono text-emerald-700">
-                  {formatCurrency(priceBreakdown.aggregateTotalCost)}
-                </span>
+                {isDateFilled ? (
+                  <>
+                    <span className="text-xs text-gray-600 dark:text-gray-300 block">Estimated total</span>
+                    <span className="text-lg font-medium font-mono text-gray-900 dark:text-gray-100">
+                      {formatCurrency(priceBreakdown.aggregateTotalCost)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-sm text-gray-600 dark:text-gray-300">
+                    Pick a date to see the price
+                  </span>
+                )}
               </div>
               <button
                 type="button"
-                disabled={!canAdvanceFromStep1}
-                onClick={() => setStep(2)}
-                className="neu-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold"
+                onClick={goToStep2}
+                className="neu-btn-primary inline-flex items-center gap-2 px-5 py-3 text-sm"
               >
-                Next: Guest Info <ChevronRight className="w-4 h-4" />
+                Next <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -754,8 +732,24 @@ export default function BookingForm({
           <div className="space-y-6 animate-fadeIn">
             {bookingPurpose === 'events' ? (
               <div className="space-y-4">
+                <div>
+                  <label htmlFor="bf-occasion" className="mb-2 block text-sm font-medium text-gray-900 dark:text-gray-100">
+                    What are you celebrating?
+                  </label>
+                  <select
+                    id="bf-occasion"
+                    value={eventType}
+                    onChange={(e) => setEventType(e.target.value)}
+                    className="neu-input w-full px-3 py-3 text-sm"
+                  >
+                    <option value="Birthday">Birthday</option>
+                    <option value="Wedding">Wedding</option>
+                    <option value="Corporate">Company event</option>
+                    <option value="Private Party">Private party</option>
+                  </select>
+                </div>
                 <FloatingInput
-                  label="Extra Guests (Leave blank if none)"
+                  label="Extra guests (leave blank if none)"
                   value={excessPaxInput}
                   numericOnly
                   zeroAsEmpty
@@ -774,8 +768,8 @@ export default function BookingForm({
                         onChange={(e) => setAddOptionalOvernight(e.target.checked)}
                         className="accent-emerald-600 h-4 w-4 rounded"
                       />
-                      <span className="text-xs font-medium text-emerald-700">
-                        Add Overnight Stay (+{formatCurrency(villaRules.overnightAddonBasePrice)})
+                      <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        Stay overnight (+{formatCurrency(villaRules.overnightAddonBasePrice)})
                       </span>
                     </label>
                     <p className="text-xs text-slate-500 pl-6">
@@ -785,7 +779,7 @@ export default function BookingForm({
                     {addOptionalOvernight && (
                       <div className="pl-6 pt-1">
                         <FloatingInput
-                          label="Number of Overnight Guests"
+                          label="Overnight guests"
                           value={overnightGuestsCount}
                           numericOnly
                           onChange={(val) =>
@@ -809,7 +803,7 @@ export default function BookingForm({
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <FloatingInput
-                  label={`Total Overnight Guests (Max ${villaRules.maxPax})`}
+                  label={`Overnight guests (up to ${villaRules.maxPax})`}
                   value={accommodationGuestCount}
                   numericOnly
                   onChange={(val) => {
@@ -821,7 +815,7 @@ export default function BookingForm({
                 />
                 <div className="neu-inset p-4 flex flex-col justify-center text-xs">
                   <span className="text-slate-500 font-medium text-xs">
-                    Extra Guest Surcharge
+                    Extra guest charge
                   </span>
                   <span className="font-mono font-medium tabular-nums text-slate-800 mt-0.5">
                     {excessPaxInput} extra ({formatCurrency(villaRules.accommodationExcessRate)}/each)
@@ -832,44 +826,55 @@ export default function BookingForm({
 
             <div className="border-t border-gray-200 dark:border-gray-800 pt-6 space-y-5">
               <FloatingInput
-                label="Guest Full Name"
+                label="Full name"
                 value={fullName}
                 onChange={setFullName}
                 required
+                error={triedStep === 2 && !isNameValid ? 'Enter your full name.' : null}
               />
 
               <PhoneInput
-                label="Mobile Number"
+                label="Mobile number"
                 value={phone}
                 onChange={setPhone}
                 required
-                helperText="We will send your SMS booking receipt and updates to this number."
+                helperText="Your booking code and updates come by SMS to this number."
               />
 
               <FloatingInput
-                label="Email Address (Optional)"
+                label="Email (optional)"
                 type="email"
                 value={email}
                 onChange={setEmail}
-                helperText="Recommended for international guests. We will email a complete, printable receipt."
+                helperText="We'll also email you a printable receipt."
               />
             </div>
+
+            {triedStep === 2 && step2Missing.length > 0 && (
+              <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-gray-800 dark:text-gray-200">
+                <p className="font-medium">Still needed:</p>
+                <ul className="list-disc pl-5">
+                  {step2Missing.map((m) => (
+                    <li key={m}>{m}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="flex items-center justify-between pt-2 gap-3">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="neu-btn inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold"
+                className="neu-btn inline-flex items-center gap-2 px-4 py-3 text-sm font-medium"
               >
                 <ChevronLeft className="w-4 h-4" /> Back
               </button>
               <button
                 type="button"
-                disabled={!canAdvanceFromStep2}
-                onClick={() => setStep(3)}
-                className="neu-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold"
+                onClick={goToStep3}
+                className="neu-btn-primary inline-flex items-center gap-2 px-5 py-3 text-sm"
               >
-                Next: Review & Pay <ChevronRight className="w-4 h-4" />
+                Review <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -884,28 +889,28 @@ export default function BookingForm({
               <div className="flex justify-between items-center border-b border-slate-300/60 pb-2">
                 <h3 className="text-base font-semibold text-slate-800">Booking summary</h3>
                 <span className="neu-card-sm px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                  {totalGuests} Guests
+                  {totalGuests} guests
                 </span>
               </div>
 
               <div className="flex justify-between">
-                <span className="text-slate-500">Guest:</span>
+                <span className="text-slate-500">Guest</span>
                 <span className="font-medium text-slate-800">
                   {fullName} ({phone})
                 </span>
               </div>
               {email && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Email Receipt:</span>
+                  <span className="text-slate-500">Email</span>
                   <span className="font-semibold text-slate-800">{email}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-500">Schedule:</span>
+                <span className="text-slate-500">When</span>
                 <span className="font-medium text-slate-800">
                   {bookingPurpose === 'events'
-                    ? `${eventDate} (${timeSlot === 'day' ? 'Daytime' : 'Evening'})`
-                    : `${checkInDate} to ${checkOutDate} (${nightsCount} night${
+                    ? `${formatEventDate(eventDate)}, ${formatSlotLabel(timeSlot)}`
+                    : `${formatEventDate(checkInDate)} to ${formatEventDate(checkOutDate)} (${nightsCount} night${
                         nightsCount > 1 ? 's' : ''
                       })`}
                 </span>
@@ -913,10 +918,10 @@ export default function BookingForm({
 
               <div className="border-t border-slate-300/50 pt-2 flex justify-between">
                 <span>
-                  Base Rate (
+                  Base rate (
                   {bookingPurpose === 'events'
-                    ? `${selectedBasePaxTier} Guests`
-                    : `${villaRules.basePax} Guests`}
+                    ? `${selectedBasePaxTier} guests`
+                    : `${villaRules.basePax} guests`}
                   )
                 </span>
                 <span className="font-mono text-slate-800 font-medium tabular-nums">
@@ -926,7 +931,7 @@ export default function BookingForm({
 
               {excessPaxInput > 0 && (
                 <div className="flex justify-between">
-                  <span>Extra Guests ({excessPaxInput})</span>
+                  <span>Extra guests ({excessPaxInput})</span>
                   <span className="font-mono text-slate-800 font-medium tabular-nums">
                     {formatCurrency(priceBreakdown.excessPaxSurcharge)}
                   </span>
@@ -935,7 +940,7 @@ export default function BookingForm({
 
               {priceBreakdown.optionalOvernightAddonPrice > 0 && (
                 <div className="flex justify-between text-emerald-700 font-medium">
-                  <span>Overnight Stay Add-on</span>
+                  <span>Overnight add-on</span>
                   <span className="font-mono">
                     {formatCurrency(priceBreakdown.optionalOvernightAddonPrice)}
                   </span>
@@ -944,7 +949,7 @@ export default function BookingForm({
 
               {priceBreakdown.mandatoryCleaningFee > 0 && (
                 <div className="flex justify-between">
-                  <span>Mandatory Cleaning Fee</span>
+                  <span>Cleaning fee</span>
                   <span className="font-mono text-slate-800 font-medium tabular-nums">
                     {formatCurrency(priceBreakdown.mandatoryCleaningFee)}
                   </span>
@@ -952,48 +957,53 @@ export default function BookingForm({
               )}
 
               <div className="border-t border-slate-300/60 pt-2.5 flex justify-between items-center text-sm font-medium text-slate-800">
-                <span>Total Reservation Cost</span>
+                <span>Total</span>
                 <span className="font-mono text-emerald-700 text-base">
                   {formatCurrency(priceBreakdown.aggregateTotalCost)}
                 </span>
               </div>
 
               <div className="flex justify-between items-center text-xs text-slate-600 pt-1">
-                <span>Minimum Required Deposit ({minDepositPercent}%):</span>
+                <span>Minimum deposit ({minDepositPercent}%)</span>
                 <span className="font-mono font-medium tabular-nums text-slate-800">
                   {formatCurrency(minimumDepositAmount)}
                 </span>
               </div>
             </div>
 
-            {/* Policy Reminder Box */}
-            <div className="neu-inset p-4 text-xs text-slate-600 space-y-2 leading-relaxed">
-              <p>
-                • <strong>Cancellation Forfeiture Rule:</strong> Cancelling within{' '}
-                <strong>{systemSettings.forfeiture_days} days</strong> of the reservation date
-                forfeits your payment (no refund).
-              </p>
-              {packageOption === 'with_catering' && (
-                <p>
-                  • <strong>Catering Deadline:</strong> At least{' '}
-                  <strong>{formatCurrency(systemSettings.catering_required_amount)}</strong> must be
-                  paid 1 week before your appointment.
-                </p>
-              )}
+            {/* The booking rules, stated once, with real dates */}
+            <div className="space-y-2 text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
+              <h3 className="font-medium text-gray-900 dark:text-gray-100">Before you pay</h3>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>
+                  You can pay {minDepositPercent}% now ({formatCurrency(minimumDepositAmount)}) and
+                  the rest later from My Bookings.
+                </li>
+                <li>
+                  Cancelling within {systemSettings.forfeiture_days} days of your date forfeits what
+                  you&apos;ve paid.
+                </li>
+                {packageOption === 'with_catering' && (
+                  <li>
+                    For catering, at least {formatCurrency(systemSettings.catering_required_amount)} must
+                    be paid by {cateringDeadlinePreview ? formatEventDate(cateringDeadlinePreview) : 'one week before the event'}.
+                  </li>
+                )}
+              </ul>
             </div>
 
             {isWalkInMode ? (
               /* UNIFIED ADMIN WALK-IN CHECKOUT PANEL */
               <div className="neu-card-sm p-5 space-y-5">
-                <h4 className="eyebrow">
-                  Admin Walk-In Payment Collection
+                <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                  Payment collected
                 </h4>
 
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { id: 'cash', label: 'Cash Payment', icon: Banknote },
-                    { id: 'gcash', label: 'GCash (Manual)', icon: Receipt },
-                    { id: 'visa', label: 'Visa / Bank', icon: CreditCard },
+                    { id: 'cash', label: 'Cash', icon: Banknote },
+                    { id: 'gcash', label: 'GCash', icon: Receipt },
+                    { id: 'visa', label: 'Bank transfer', icon: CreditCard },
                   ].map((gw) => (
                     <button
                       key={gw.id}
@@ -1016,7 +1026,7 @@ export default function BookingForm({
                       walkInPaymentPlan === 'half' ? 'neu-btn-primary' : 'neu-btn'
 }`}
                   >
-                    {minDepositPercent}% Deposit ({formatCurrency(minimumDepositAmount)})
+                    {minDepositPercent}% deposit ({formatCurrency(minimumDepositAmount)})
                   </button>
                   <button
                     type="button"
@@ -1025,7 +1035,7 @@ export default function BookingForm({
                       walkInPaymentPlan === 'full' ? 'neu-btn-primary' : 'neu-btn'
 }`}
                   >
-                    100% Full ({formatCurrency(priceBreakdown.aggregateTotalCost)})
+                    Full ({formatCurrency(priceBreakdown.aggregateTotalCost)})
                   </button>
                   <button
                     type="button"
@@ -1034,13 +1044,13 @@ export default function BookingForm({
                       walkInPaymentPlan === 'custom' ? 'neu-btn-primary' : 'neu-btn'
 }`}
                   >
-                    Custom Amount
+                    Other amount
                   </button>
                 </div>
 
                 {walkInPaymentPlan === 'custom' && (
                   <FloatingInput
-                    label="Custom Amount Collected (₱)"
+                    label="Amount collected (₱)"
                     value={walkInCustomAmount}
                     onChange={setWalkInCustomAmount}
                     numericOnly
@@ -1050,7 +1060,7 @@ export default function BookingForm({
                 )}
 
                 <FloatingInput
-                  label="Receipt / Reference Note (Optional for Cash)"
+                  label="Reference no. (optional for cash)"
                   value={walkInRefNumber}
                   onChange={setWalkInRefNumber}
                 />
@@ -1070,8 +1080,8 @@ export default function BookingForm({
                     className="neu-btn-primary flex-1 py-3.5 text-sm font-semibold"
                   >
                     {walkInSubmitting
-                      ? 'Saving Walk-In Booking...'
-                      : `Confirm Walk-In (${walkInGateway.toUpperCase()})`}
+                      ? 'Saving…'
+                      : `Confirm walk-in booking`}
                   </button>
                 </div>
               </div>
@@ -1079,13 +1089,13 @@ export default function BookingForm({
               /* PUBLIC GUEST AGREEMENTS & CHECKOUT REDIRECT */
               <div className="space-y-4">
                 <div className="flex items-center justify-between neu-inset px-4 py-2.5 text-xs">
-                  <span className="text-slate-600">Need help before paying?</span>
+                  <span className="text-slate-600">Questions before paying?</span>
                   <button
                     type="button"
                     onClick={() => setActivePopup('faq')}
                     className="text-emerald-700 font-medium hover:underline"
                   >
-                    View FAQs & Policies
+                    Read the FAQs
                   </button>
                 </div>
 
@@ -1104,7 +1114,7 @@ export default function BookingForm({
                         onClick={() => setActivePopup('terms')}
                         className="underline font-medium text-slate-800 hover:text-emerald-700"
                       >
-                        Booking & Forfeiture Rules
+                        booking rules
                       </button>
                     </span>
                   </label>
@@ -1123,27 +1133,35 @@ export default function BookingForm({
                         onClick={() => setActivePopup('privacy')}
                         className="underline font-medium text-slate-800 hover:text-emerald-700"
                       >
-                        Privacy Policy
+                        privacy policy
                       </button>
                     </span>
                   </label>
                 </div>
 
+                {triedStep === 3 && (!agreeTerms || !agreePrivacy) && (
+                  <p role="alert" className="text-sm text-red-700">
+                    Tick both boxes to continue.
+                  </p>
+                )}
+
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="neu-btn inline-flex items-center gap-2 px-4 py-3.5 text-sm font-semibold"
+                    className="neu-btn inline-flex items-center gap-2 px-4 py-3.5 text-sm font-medium"
                   >
                     <ChevronLeft className="w-4 h-4" /> Back
                   </button>
                   <button
                     type="button"
-                    disabled={!agreeTerms || !agreePrivacy}
-                    onClick={() => router.push(paymentUrl)}
-                    className="neu-btn-primary flex-1 py-3.5 text-sm font-semibold"
+                    onClick={() => {
+                      if (!agreeTerms || !agreePrivacy) return setTriedStep(3);
+                      router.push(paymentUrl);
+                    }}
+                    className="neu-btn-primary flex-1 py-3.5 text-base"
                   >
-                    Proceed to Payment
+                    Continue to payment
                   </button>
                 </div>
               </div>

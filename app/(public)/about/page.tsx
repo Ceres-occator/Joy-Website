@@ -1,20 +1,17 @@
 export default function AboutPage() {
   const highlights = [
     {
-      badge: 'Safety First',
-      title: 'Private & Secure',
+      title: 'Private and secure',
       description:
         'Each villa booking is private to your group, with verified check-ins and attentive on-site staff so you can relax in peace.',
     },
     {
-      badge: 'Clear Pricing',
-      title: 'No Hidden Fees',
+      title: 'No hidden fees',
       description:
         'All package rates, guest allowances, and extra guest fees are shown upfront before you pay.',
     },
     {
-      badge: 'Warm Hospitality',
-      title: 'Well-Kept Spaces',
+      title: 'Well-kept spaces',
       description:
         'From clean pools and fresh linens to karaoke and catering setups, our team prepares every detail before you arrive.',
     },
@@ -25,9 +22,8 @@ export default function AboutPage() {
       {/* Intro */}
       <div className="grid gap-12 md:grid-cols-2 items-start">
         <div className="space-y-5">
-          <p className="eyebrow">About us</p>
           <h2 className="text-4xl sm:text-5xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 leading-tight">
-            Our <span className="text-emerald-600">story</span>
+            Our story
           </h2>
           <p className="text-base sm:text-lg text-gray-600 dark:text-gray-300 leading-relaxed">
             Joy&apos;s Events and Party Place offers comfortable private villas and event venues in
@@ -61,7 +57,6 @@ export default function AboutPage() {
       {/* Highlights */}
       <div className="space-y-10">
         <div className="space-y-2">
-          <p className="eyebrow">Why guests choose us</p>
           <h3 className="text-3xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">
             What you can expect
           </h3>
@@ -69,10 +64,7 @@ export default function AboutPage() {
 
         <div className="grid gap-10 sm:grid-cols-3">
           {highlights.map((item) => (
-            <div key={item.title} className="space-y-3 border-t-2 border-emerald-600 pt-5">
-              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                {item.badge}
-              </p>
+            <div key={item.title} className="space-y-3 border-t border-gray-200 dark:border-gray-800 pt-5">
               <h4 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
                 {item.title}
               </h4>
